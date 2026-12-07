@@ -133,12 +133,19 @@ public class MainForm : FluentDesignForm
             Close();
         };
 
-        _titleBar.Items.AddRange(new BarItem[] { _bellButton, userItem, _themeButton, logout });
+        var askAi = new BarButtonItem { Caption = "Yapay Zekaya Sor", Alignment = BarItemLinkAlignment.Right, PaintStyle = BarItemPaintStyle.CaptionGlyph };
+        askAi.ImageOptions.SvgImage = Icons.Get(Icons.Ai);
+        askAi.ImageOptions.SvgImageSize = new Size(16, 16);
+        askAi.Hint = "Satın alma verileriniz hakkında Türkçe soru sorun (ör. \"Bütçesini aşma riski olan departman var mı?\")";
+        askAi.ItemClick += (_, _) => AskAi();
+
+        _titleBar.Items.AddRange(new BarItem[] { askAi, _bellButton, userItem, _themeButton, logout });
         // Sağa hizalı öğeler sağdan sola dizilir: ekranda "bildirim · kullanıcı · tema · çıkış" sırası için tersten eklenir.
         _titleBar.TitleItemLinks.Add(logout);
         _titleBar.TitleItemLinks.Add(_themeButton);
         _titleBar.TitleItemLinks.Add(userItem);
         _titleBar.TitleItemLinks.Add(_bellButton);
+        _titleBar.TitleItemLinks.Add(askAi);
     }
 
     private void UpdateThemeCaption()
@@ -315,6 +322,31 @@ public class MainForm : FluentDesignForm
         OpenModule(moduleType);
         if (notification.EntityId is { } id && _current?.GetType() == moduleType) _current.ShowEntity(id);
         _notifyPanel.Visible = false;
+    }
+
+    /// <summary>Doğal dille soru: soru penceresi, ardından cevap sağ panelde (dayandığı verilerle birlikte).</summary>
+    private void AskAi()
+    {
+        IReadOnlyList<string> examples;
+        bool configured;
+        string provider;
+        using (var scope = _root.CreateScope())
+        {
+            var service = scope.ServiceProvider.GetRequiredService<ProcureFlow.Business.Ai.AiQuestionService>();
+            (examples, configured, provider) = (service.ExampleQuestions, service.IsConfigured, service.ProviderName);
+        }
+
+        using var dialog = new AskAiForm(examples, configured);
+        if (dialog.ShowDialog(this) != DialogResult.OK) return;
+        var question = dialog.Question;
+        ShowAiPanel(question, provider, async ct =>
+        {
+            using var scope = _root.CreateScope();
+            var answer = await scope.ServiceProvider.GetRequiredService<ProcureFlow.Business.Ai.AiQuestionService>().AskAsync(question, ct);
+            return answer.UsedData.Count == 0
+                ? answer.Answer
+                : answer.Answer + "\n\n## Kullanılan veriler\n" + string.Join("\n", answer.UsedData.Select(d => "- " + d));
+        });
     }
 
     private async void ShowAiPanel(string title, string provider, Func<CancellationToken, Task<string>> generate)

@@ -82,6 +82,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton(ai);
         services.AddSingleton<IAiTextGenerator>(_ => new GeminiTextGenerator(new HttpClient(), ai));
         services.AddScoped<AiAssistantService>();
+        services.AddScoped<AiQuestionService>();
 
         // E-posta: ayarlanmamışsa gönderici sessizce devre dışıdır.
         var email = emailOptions ?? new Email.EmailOptions();
