@@ -44,14 +44,14 @@ public class SupplierPerformanceTests
         env.Db.Add(request);
         await env.Db.SaveChangesAsync();
 
-        // Alfa: 3 teslimat, hepsi zamanında, piyasa fiyatında.  Beta: 3 teslimattan 2'si geç, 1 iptal, %20 pahalı.
+        // Alfa: 3 teslimat, hepsi zamanında, piyasa fiyatında.  Beta: 3 teslimatın hepsi geç, 1 iptal, %20 pahalı.
         env.Db.AddRange(
             Order(env, env.SupplierA.Id, OrderStatus.TeslimAlindi, 0),
             Order(env, env.SupplierA.Id, OrderStatus.TeslimAlindi, -1),
             Order(env, env.SupplierA.Id, OrderStatus.TeslimAlindi, 0),
             Order(env, env.SupplierB.Id, OrderStatus.TeslimAlindi, 4, 600m),
             Order(env, env.SupplierB.Id, OrderStatus.TeslimAlindi, 2, 600m),
-            Order(env, env.SupplierB.Id, OrderStatus.TeslimAlindi, 0, 600m),
+            Order(env, env.SupplierB.Id, OrderStatus.TeslimAlindi, 1, 600m),
             Order(env, env.SupplierB.Id, OrderStatus.IptalEdildi, 0, 600m));
         foreach (var q in new[] { Quote(env, env.SupplierA.Id, 500m, QuotationStatus.KabulEdildi), Quote(env, env.SupplierB.Id, 500m, QuotationStatus.Reddedildi) })
         {
@@ -76,8 +76,8 @@ public class SupplierPerformanceTests
         Assert.Equal(0m, alfa.PriceDeviationPercent);
         Assert.Equal(100m, alfa.WinRate);
 
-        Assert.Equal(33.3m, beta.OnTimeRate);
-        Assert.Equal(2m, beta.AverageDelayDays);
+        Assert.Equal(0m, beta.OnTimeRate);
+        Assert.Equal(2.3m, beta.AverageDelayDays);
         Assert.Equal(20m, beta.PriceDeviationPercent);
         Assert.Equal(25m, beta.CancelRate);
         Assert.Equal(0m, beta.WinRate);
@@ -94,11 +94,12 @@ public class SupplierPerformanceTests
         var alfa = card.Single(s => s.SupplierId == env.SupplierA.Id);
         var beta = card.Single(s => s.SupplierId == env.SupplierB.Id);
 
-        // Alfa: 0,5·1 + 0,3·0,75 + 0,2·1 = 0,925 → 4,6 (A)
-        Assert.Equal(4.6m, alfa.Score);
+        // Bayes düzeltmeli oranlar: teslim (gözlenen + 1,6) / (n + 2), iptal (gözlenen + 0,1) / (sipariş + 2).
+        // Alfa: 0,45·(4,6/5) + 0,25·0,75 + 0,30·(1 − 0,1/5) = 0,8955 → 4,5 (A)
+        Assert.Equal(4.5m, alfa.Score);
         Assert.Equal("A", alfa.Grade);
-        // Beta: 0,5·0,333 + 0,3·0,25 + 0,2·0,75 = 0,392 → 2,0 (D)
-        Assert.Equal(2.0m, beta.Score);
+        // Beta: 0,45·(1,6/5) + 0,25·0,25 + 0,30·(1 − 1,1/6) = 0,4515 → 2,3 (D)
+        Assert.Equal(2.3m, beta.Score);
         Assert.Equal("D", beta.Grade);
         Assert.Equal(env.SupplierA.Id, card[0].SupplierId);
     }
@@ -143,9 +144,9 @@ public class SupplierPerformanceTests
         await Assert.ThrowsAsync<BusinessRuleException>(() => service.ApplyScoresAsync());
 
         env.SignIn(env.Buyer);
-        Assert.Equal(2, await service.ApplyScoresAsync());
-        Assert.Equal(4.6m, (await env.Get<SupplierService>().GetByIdAsync(env.SupplierA.Id)).Rating);
-        Assert.Equal(2.0m, (await env.Get<SupplierService>().GetByIdAsync(env.SupplierB.Id)).Rating);
+        Assert.Equal(1, await service.ApplyScoresAsync()); // Alfa zaten 4,5; yalnızca Beta değişir
+        Assert.Equal(4.5m, (await env.Get<SupplierService>().GetByIdAsync(env.SupplierA.Id)).Rating);
+        Assert.Equal(2.3m, (await env.Get<SupplierService>().GetByIdAsync(env.SupplierB.Id)).Rating);
     }
 
     [Fact]

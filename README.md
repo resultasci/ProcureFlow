@@ -69,16 +69,38 @@ erDiagram
 | Generic yapılar | `CommercialDocument<TItem>`, `Repository<T>`, `CommercialDocumentConfiguration<TDoc, TItem>` |
 | Kapsülleme | `Supplier.Rating` (0–5 doğrulaması), `Person.Email` (normalize) |
 
+| Tasarım deseni | Nerede |
+|---|---|
+| Strategy | Teklif puanlama (`IQuotationScoringStrategy`: ağırlıklı, en düşük fiyat, hızlı teslimat) |
+| Chain of Responsibility | Çok seviyeli onay (`ApprovalHandler` → `DepartmentManagerApproval` → `GeneralManagerApproval`) |
+| Template Method | PDF belgeleri (`DocumentReport<TDocument, TItem>`: ortak antet/tablo/toplam, alt sınıf başlık ve satırları verir) |
+| Interceptor | Hareket geçmişi (`AuditSaveChangesInterceptor`) |
+| Repository + Unit of Work | `IRepository<T>` / `DbContext` |
+| Dependency Injection | Tüm servisler, bildirim kaynakları (`IEnumerable<INotificationSource>`) |
+
 ## İş Kuralları
 
 - **Talep onay akışı:** Taslak → Onay Bekliyor → Onaylandı/Reddedildi → Teklif Aşamasında → Sipariş Verildi → Tamamlandı. Geçişler bir durum makinesiyle denetlenir; geçersiz geçişler engellenir.
+- **Çok seviyeli onay (Sorumluluk Zinciri):** 50.000 ₺'ye kadar talepleri departman yöneticisi, üstünü ek olarak genel müdür onaylar. Her imza ayrı kaydedilir; ret ya da yeniden gönderimde imzalar geçersiz sayılır. Eşik `ApprovalPolicy` ile ayarlanır.
 - **Yetki:** Departman yöneticisi yalnızca kendi departmanının taleplerini onaylar; kimse kendi talebini onaylayamaz (genel yönetici hariç). Ret işleminde gerekçe zorunludur.
-- **Bütçe kontrolü:** Onaylanan talepler departmanın yıllık bütçesinden düşülür; bütçeyi aşan talep onaylanamaz.
+- **Bütçe kontrolü:** Onaylanan talepler departmanın yıllık bütçesinden düşülür; bütçeyi aşan talep onaylanamaz. Kullanım %80'i geçince ya da bekleyen taleplerle aşılacaksa uyarı verilir.
 - **Teklif karşılaştırma:** Teklifler fiyat (%60), teslim süresi (%25) ve tedarikçi puanına (%15) göre puanlanır. Strateji değiştirilebilir (Strategy deseni): *Ağırlıklı*, *En Düşük Fiyat*, *Hızlı Teslimat*.
 - **Siparişe dönüşüm:** Kabul edilen teklif tek işlemde siparişe dönüşür, diğer teklifler otomatik reddedilir.
 - **Mal kabul:** Kısmi teslimat desteklenir; teslim alınan miktarlar ürün stoğuna eklenir, fazla teslimat engellenir.
 - **Fatura ve ödeme:** Yalnızca teslim alınan miktarlar faturalanır; kısmi ödeme, vade takibi ve gecikmiş fatura listesi vardır.
 - **Güvenlik:** Parolalar PBKDF2-SHA256 ile tuzlanarak özetlenir, düz metin saklanmaz.
+- **Hareket geçmişi:** Her ekleme, güncelleme ve silme bir EF Core ara katmanı (`SaveChangesInterceptor`) tarafından kim / ne zaman / hangi alan eski → yeni biçiminde otomatik kaydedilir. Parola değeri yazılmaz.
+
+## Yönetim ve Analiz
+
+| Ekran | Ne yapar |
+|---|---|
+| **Bildirim merkezi** | Başlıktaki zil, kullanıcının rolüne göre bekleyen işleri sayar: onayını bekleyen talepler, vadesi yaklaşan/geçen faturalar, kritik stok, geciken siparişler, süresi dolan teklifler, bütçe eşiği, performansı düşen tedarikçiler. Bildirime tıklamak ilgili ekranı açıp kaydı seçer. |
+| **Bütçe Yönetimi** | Departman başına yıllık bütçe, onaylı taahhüt, onay bekleyen, kalan, kullanım çubuğu ve bugünkü hızla yıl sonu tahmini. Dağılım grafiği ve birikimli harcama-bütçe çizgisi. |
+| **Tedarikçi Performansı** | Zamanında teslim oranı, ortalama gecikme, piyasa ortalamasına göre fiyat sapması, iptal ve teklif kazanma oranlarından otomatik puan (0–5) ve A–D notu. Az veriyle uç puanları önlemek için Bayes düzeltmesi kullanılır. *Puanları Uygula* ile tedarikçi puanı güncellenir ve teklif karşılaştırma bu puanı kullanır. |
+| **Hareket Geçmişi** | Yönetici için sistemdeki tüm değişikliklerin dökümü. Talep, sipariş, fatura ve tanım ekranlarındaki *Geçmiş* düğmesi tek kaydın zaman çizelgesini (kalemleri ve imzalarıyla) açar. |
+| **Belgeler (PDF)** | Sipariş formu, fatura dökümü ve teklif karşılaştırma raporu imza alanlarıyla yazdırılır ya da PDF'e aktarılır (Ctrl+P). |
+| **Profilim** | Hesap bilgileri ve parola değiştirme. |
 
 ## Yapay Zeka Özellikleri (Google Gemini)
 
@@ -112,7 +134,7 @@ Tasarım ilkeleri:
 
 ## Testler
 
-56 birim/entegrasyon testi: belge hesaplamaları, doğrulama kuralları, parola özeti, numaralandırma, onay akışı, bütçe kontrolü, uçtan uca satın alma süreci ve yapay zeka katmanı (sahte HTTP yanıtlarıyla, gerçek API çağrılmadan).
+94 birim/entegrasyon testi: belge hesaplamaları, doğrulama kuralları, parola özeti, numaralandırma, onay akışı ve çok seviyeli onay zinciri, bütçe raporu ve eşikleri, hareket geçmişi, bildirimler, tedarikçi performans puanı, uçtan uca satın alma süreci ve yapay zeka katmanı (sahte HTTP yanıtlarıyla, gerçek API çağrılmadan).
 
 ```powershell
 dotnet test
@@ -189,8 +211,10 @@ dotnet test
 - Açık / koyu tema geçişi (seçim `%AppData%\ProcureFlow\ui.json` içinde saklanır)
 - Türkçe DevExpress arayüz metinleri (arama paneli, sütun menüleri, mesaj kutuları)
 - Durum rozetleri, boş liste mesajları, işlem sonrası bildirimler (toast)
-- Klavye kısayolları: Ctrl+N yeni, F2 düzenle, F5 yenile, Esc yapay zeka panelini kapat
+- Klavye kısayolları: Ctrl+N yeni, F2 düzenle, F5 yenile, Ctrl+P belge yazdır, Esc sağ paneli kapat
 - Yapay zeka sonuçları ayrı pencere yerine sağdan açılan panelde
+- Başlık çubuğunda sayaçlı bildirim zili, profil ve tema düğmeleri
+- Durum renkleri ve grafikler açık/koyu temaya göre ayarlanır
 
 ## Ekran Görüntüleri
 
@@ -206,5 +230,13 @@ dotnet test
 | **Tedarikçiler** — kart ve liste görünümü, puan, yapay zeka risk analizi | **Ürünler** — kritik stok filtresi ve vurgusu |
 | ![Giriş](docs/screenshots/00-giris.png) | ![Koyu tema](docs/screenshots/09-koyu-tema.png) |
 | **Giriş** — iki bölmeli giriş ekranı, parolayı göster/gizle | **Koyu tema** — başlık çubuğundan tek tıkla geçiş, tercih hatırlanır |
-| ![Satır içi doğrulama](docs/screenshots/10-dogrulama.png) | |
-| **Satır içi doğrulama** — hatalı alanlar işaretlenir, özet formun üstünde gösterilir | |
+| ![Satır içi doğrulama](docs/screenshots/10-dogrulama.png) | ![Bildirimler](docs/screenshots/11-bildirimler.png) |
+| **Satır içi doğrulama** — hatalı alanlar işaretlenir, özet formun üstünde gösterilir | **Bildirim merkezi** — role göre bekleyen işler; tıklayınca ilgili kayıt açılır |
+| ![Onay zinciri](docs/screenshots/13-onay-zinciri.png) | ![Hareket geçmişi](docs/screenshots/14-hareket-gecmisi.png) |
+| **Çok seviyeli onay** — limit aşan talepte departman imzası alındı, genel müdür bekleniyor | **Hareket geçmişi** — kim, ne zaman, hangi alanı neden neye çevirdi |
+| ![Bütçe yönetimi](docs/screenshots/16-butce-yonetimi.png) | ![Tedarikçi performansı](docs/screenshots/17-tedarikci-performansi.png) |
+| **Bütçe yönetimi** — kullanım çubukları, dağılım ve birikimli harcama-bütçe grafiği | **Tedarikçi performansı** — otomatik puan, A–D notu, sipariş geçmişi, radar profil |
+| ![Kayıt geçmişi](docs/screenshots/15-kayit-gecmisi.png) | ![Koyu tema bütçe](docs/screenshots/18-koyu-tema-butce.png) |
+| **Kayıt zaman çizelgesi** — talebin ve imzalarının geçmişi | **Koyu tema** — grafikler ve durum renkleri temaya uyar |
+| ![Profil](docs/screenshots/12-profil.png) | |
+| **Profilim** — hesap bilgileri ve parola değiştirme | |

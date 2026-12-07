@@ -6,7 +6,7 @@ using ProcureFlow.Entities.Enums;
 namespace ProcureFlow.Business.Services;
 
 /// <summary>Otomatik puandaki ağırlıklar (toplamı 1). Teslim zamanlaması en belirleyici ölçüttür.</summary>
-public sealed record PerformanceWeights(decimal OnTime = 0.5m, decimal Price = 0.3m, decimal Reliability = 0.2m)
+public sealed record PerformanceWeights(decimal OnTime = 0.45m, decimal Price = 0.25m, decimal Reliability = 0.30m)
 {
     public static readonly PerformanceWeights Default = new();
 }
@@ -123,17 +123,24 @@ public class SupplierPerformanceService
         .ToList();
     }
 
+    /// <summary>Az veriyle uç puanları önlemek için oranlar, bu kadar "sanal" siparişlik ön kabule doğru çekilir.</summary>
+    public const decimal PriorWeight = 2m;
+    /// <summary>Ön kabul: zamanında teslim %80, iptal %5 (sektör için makul bir başlangıç).</summary>
+    public const decimal PriorOnTime = 0.80m, PriorCancel = 0.05m;
+
     /// <summary>
-    /// 0–5 arası puan: zamanında teslim oranı, fiyat (piyasa ortalamasında 0,75; %10 ucuzsa 1; %30 pahalıysa 0)
-    /// ve güvenilirlik (1 − iptal oranı) ağırlıklı toplanır. Yeterli teslimat yoksa puan hesaplanmaz.
+    /// 0–5 arası puan. Bileşenler: zamanında teslim, fiyat (piyasa ortalamasında 0,75; %10 ucuzsa 1; %30 pahalıysa 0)
+    /// ve güvenilirlik (1 − iptal oranı). Teslim ve iptal oranları Bayes düzeltmesiyle hesaplanır:
+    /// (gözlenen + ön kabul × 2) / (sipariş + 2). Böylece tek bir teslimat tedarikçiyi en üste ya da en alta taşıyamaz.
     /// </summary>
     public static decimal? CalculateScore(SupplierScore s, PerformanceWeights weights)
     {
-        if (!s.HasEnoughData || s.OnTimeRate is not { } onTimeRate) return null;
+        if (!s.HasEnoughData) return null;
 
-        var onTime = onTimeRate / 100m;
+        var deliveries = s.MeasuredDeliveries + s.LateOpenOrders;
+        var onTime = (s.OnTimeDeliveries + PriorOnTime * PriorWeight) / (deliveries + PriorWeight);
         var price = s.PriceDeviationPercent is { } dev ? Math.Clamp(0.75m - dev / 100m * 2.5m, 0m, 1m) : 0.75m;
-        var reliability = 1m - s.CancelRate / 100m;
+        var reliability = 1m - (s.CancelledOrders + PriorCancel * PriorWeight) / (s.OrderCount + PriorWeight);
 
         var total = weights.OnTime * onTime + weights.Price * price + weights.Reliability * reliability;
         return Math.Round(Math.Clamp(total * 5m, 0m, 5m), 1);
