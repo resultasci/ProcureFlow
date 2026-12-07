@@ -35,11 +35,21 @@ internal static class Program
             Messages.ShowError(null, ex);
         };
 
+        // Veritabanına ulaşılamazsa (ilk kurulum, LocalDB yok, sunucu adı yanlış) kurulum ekranı açılır;
+        // kullanıcı bağlantıyı test edip kaydeder, uygulama yeni ayarlarla yeniden dener.
         var configuration = BuildConfiguration();
-        using var services = BuildServices(configuration);
-
-        if (!InitializeDatabase(services, configuration))
-            return;
+        var services = BuildServices(configuration);
+        while (!InitializeDatabase(services, configuration, out var error))
+        {
+            services.Dispose();
+            using (var setup = new DatabaseSetupForm(configuration.GetConnectionString("ProcureFlow"), error))
+            {
+                if (setup.ShowDialog() != DialogResult.OK) return;
+            }
+            configuration = BuildConfiguration();
+            services = BuildServices(configuration);
+        }
+        using var _ = services;
 
         // Oturum kapatılınca giriş ekranına geri dön.
         try
@@ -87,6 +97,7 @@ internal static class Program
             .SetBasePath(AppContext.BaseDirectory)
             .AddJsonFile("appsettings.example.json", optional: true)
             .AddJsonFile("appsettings.json", optional: true)
+            .AddJsonFile(DatabaseSetupForm.UserSettingsPath, optional: true)
             .AddEnvironmentVariables("PROCUREFLOW_")
             .Build();
 
@@ -127,9 +138,9 @@ internal static class Program
         return options;
     }
 
-    private static bool InitializeDatabase(IServiceProvider services, IConfiguration configuration)
+    private static bool InitializeDatabase(IServiceProvider services, IConfiguration configuration, out Exception? error)
     {
-        Exception? error = null;
+        error = null;
         SplashScreenManager.ShowDefaultWaitForm("ProcureFlow", "Veritabanı hazırlanıyor...");
         try
         {
@@ -149,9 +160,7 @@ internal static class Program
         if (error is null)
             return true;
 
-        XtraMessageBox.Show(
-            "Veritabanına bağlanılamadı. appsettings.json dosyasındaki bağlantı dizesini kontrol edin.\n\n" + error.Message,
-            "ProcureFlow", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        ErrorLog.Write(error);
         return false;
     }
 }

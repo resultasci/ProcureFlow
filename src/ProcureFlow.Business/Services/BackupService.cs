@@ -44,9 +44,11 @@ public class BackupService
 
         // Veritabanı adı tanımlayıcı olduğu için parametre olamaz; köşeli parantez kaçışıyla güvenli hale getirilir.
         var quoted = "[" + database.Replace("]", "]]") + "]";
+#pragma warning disable EF1002 // yalnızca veritabanı adı birleştirilir; bağlantı dizesinden gelir ve köşeli parantezle kaçışlıdır. Yol ve ad parametredir.
         await _db.Database.ExecuteSqlRawAsync(
             $"BACKUP DATABASE {quoted} TO DISK = {{0}} WITH INIT, COPY_ONLY, NAME = {{1}}",
             path, $"ProcureFlow yedeği {_clock.Now:dd.MM.yyyy HH:mm}");
+#pragma warning restore EF1002
 
         var info = new FileInfo(path);
         return new BackupFile(path, info.Name, info.CreationTime, info.Exists ? info.Length : 0);
