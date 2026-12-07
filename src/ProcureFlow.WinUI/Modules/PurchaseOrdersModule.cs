@@ -19,6 +19,7 @@ public class PurchaseOrdersModule : ModuleBase
     private readonly SimpleButton _receive;
     private readonly SimpleButton _invoice;
     private readonly SimpleButton _cancel;
+    private readonly SimpleButton _print;
 
     public PurchaseOrdersModule(IServiceProvider services) : base(services)
     {
@@ -26,6 +27,7 @@ public class PurchaseOrdersModule : ModuleBase
         _receive = AddButton("Mal Kabul", Icons.Receive, ReceiveAsync);
         _invoice = AddButton("Fatura Oluştur", Icons.Invoice, CreateInvoiceAsync);
         _cancel = AddButton("İptal Et", Icons.Cancel, CancelAsync);
+        _print = AddButton("Sipariş Formu", Icons.Print, PrintAsync, "Siparişi imza alanlı form olarak açar; yazdırılabilir veya PDF olarak kaydedilebilir.", showOverlay: false, shortcut: Keys.Control | Keys.P);
         AddToolbarSeparator();
         AddButton("Yenile", Icons.Refresh, LoadDataAsync, shortcut: Keys.F5);
         AddButton("Excel'e Aktar", Icons.Excel, () => { _grid!.ExportToExcel(FindForm()!, "Siparisler"); return Task.CompletedTask; });
@@ -87,6 +89,13 @@ public class PurchaseOrdersModule : ModuleBase
         ShowDetails();
     }
 
+    private async Task PrintAsync()
+    {
+        if (Selected is not { } order) return;
+        var detail = await Get<PurchaseOrderService>().GetDetailAsync(order.Id);
+        Reports.ReportViewer.ShowPreview(new Reports.PurchaseOrderReport(detail));
+    }
+
     private void ShowDetails()
     {
         var order = Selected;
@@ -95,6 +104,7 @@ public class PurchaseOrdersModule : ModuleBase
         _receive.Enabled = order is { Status: OrderStatus.TedarikciyeGonderildi or OrderStatus.KismenTeslimAlindi };
         _invoice.Enabled = order is { Status: OrderStatus.KismenTeslimAlindi or OrderStatus.TeslimAlindi };
         _cancel.Enabled = order is { Status: OrderStatus.Olusturuldu or OrderStatus.TedarikciyeGonderildi } && order.Items.All(i => i.ReceivedQuantity == 0);
+        _print.Enabled = order is not null;
     }
 
     private async Task SendAsync()

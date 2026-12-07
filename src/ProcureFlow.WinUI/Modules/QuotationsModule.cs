@@ -39,6 +39,7 @@ public class QuotationsModule : ModuleBase
         AddButton("Teklifi Kabul Et ve Sipariş Oluştur", Icons.Approve, AcceptAsync);
         AddButton("Teklifi Reddet", Icons.Reject, RejectAsync);
         AddButton("Yapay Zeka Yorumu", Icons.Ai, ExplainWithAiAsync, showOverlay: false);
+        AddButton("Karşılaştırma Raporu", Icons.Print, PrintComparisonAsync, "Teklif karşılaştırmasını karar gerekçesi olarak yazdırılabilir rapora dönüştürür.", showOverlay: false, shortcut: Keys.Control | Keys.P);
         AddToolbarSeparator();
         AddButton("Yenile", Icons.Refresh, LoadDataAsync, shortcut: Keys.F5);
 
@@ -229,6 +230,15 @@ public class QuotationsModule : ModuleBase
         var strategy = Strategy;
         return ShowAiResultAsync($"Yapay Zeka Teklif Yorumu - {r.RequestNo}",
             (ai, ct) => ai.ExplainQuotationComparisonAsync(r.Id, strategy, ct));
+    }
+
+    private async Task PrintComparisonAsync()
+    {
+        if (SelectedRequest is not { } r) { Messages.Info(FindForm(), "Önce listeden bir talep seçin."); return; }
+        var rows = await Get<QuotationService>().CompareAsync(r.Id, Strategy);
+        if (rows.Count == 0) { Messages.Info(FindForm(), "Bu talep için henüz karşılaştırılacak teklif yok."); return; }
+        var request = await Get<PurchaseRequestService>().GetDetailAsync(r.Id);
+        Reports.ReportViewer.ShowPreview(new Reports.QuotationComparisonReport(request, rows, (string)_strategy.EditValue));
     }
 
     private async Task NewQuotationAsync()

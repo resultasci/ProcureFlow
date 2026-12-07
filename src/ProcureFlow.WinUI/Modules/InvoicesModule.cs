@@ -16,10 +16,12 @@ public class InvoicesModule : ModuleBase
     private readonly GridView _itemsView;
     private readonly CheckEdit _onlyUnpaid = new() { Text = "Yalnızca ödenmemiş faturalar" };
     private readonly SimpleButton _pay;
+    private readonly SimpleButton _print;
 
     public InvoicesModule(IServiceProvider services) : base(services)
     {
         _pay = AddButton("Ödeme Gir", Icons.Payment, PayAsync);
+        _print = AddButton("Fatura Dökümü", Icons.Print, PrintAsync, "Faturayı ödeme durumuyla birlikte yazdırılabilir döküm olarak açar.", showOverlay: false, shortcut: Keys.Control | Keys.P);
         AddToolbarSeparator();
         AddButton("Yenile", Icons.Refresh, LoadDataAsync, shortcut: Keys.F5);
         AddButton("Excel'e Aktar", Icons.Excel, () => { _grid!.ExportToExcel(FindForm()!, "Faturalar"); return Task.CompletedTask; });
@@ -86,11 +88,18 @@ public class InvoicesModule : ModuleBase
         ShowDetails();
     }
 
+    private Task PrintAsync()
+    {
+        if (Selected is { } invoice) Reports.ReportViewer.ShowPreview(new Reports.InvoiceReport(invoice));
+        return Task.CompletedTask;
+    }
+
     private void ShowDetails()
     {
         var invoice = Selected;
         _itemsGrid.DataSource = invoice?.Items.ToList();
         _pay.Enabled = invoice is { Status: InvoiceStatus.Odenmedi or InvoiceStatus.KismenOdendi };
+        _print.Enabled = invoice is not null;
     }
 
     private async Task PayAsync()

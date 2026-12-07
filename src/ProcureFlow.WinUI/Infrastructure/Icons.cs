@@ -38,6 +38,7 @@ public static class Icons
     public const string Logout = "svgimages/outlook%20inspired/close.svg";
     public const string Skin = "svgimages/business%20objects/bo_appearance.svg";
     public const string Report = "svgimages/business%20objects/bo_report.svg";
+    public const string Print = "svgimages/icon%20builder/actions_print.svg";
     public const string Close = "svgimages/outlook%20inspired/close.svg";
     public const string Sun = "svgimages/icon%20builder/weather_sunny.svg";
     public const string Moon = "svgimages/icon%20builder/weather_moon.svg";
