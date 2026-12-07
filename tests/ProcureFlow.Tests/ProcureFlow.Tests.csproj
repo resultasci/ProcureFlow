@@ -22,6 +22,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\ProcureFlow.Business\ProcureFlow.Business.csproj" />
     <ProjectReference Include="..\..\src\ProcureFlow.Entities\ProcureFlow.Entities.csproj" />
+    <ProjectReference Include="..\..\src\ProcureFlow.DataAccess\ProcureFlow.DataAccess.csproj" />
   </ItemGroup>
 
 </Project>
