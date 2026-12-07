@@ -14,7 +14,7 @@ Bir işletmenin satın alma sürecini uçtan uca yönetmek:
 | Alan | Teknoloji |
 |---|---|
 | Dil / Platform | C# · .NET 9 · Windows Forms |
-| Arayüz | DevExpress WinForms 25.1 |
+| Arayüz | DevExpress WinForms 26.1 |
 | Veritabanı | Microsoft SQL Server (Express / LocalDB) |
 | ORM | Entity Framework Core 9 (Code-First) |
 | Yapay Zeka | Google Gemini API |
@@ -128,7 +128,7 @@ dotnet test
 | .NET SDK | 9.0 |
 | IDE (isteğe bağlı) | Visual Studio 2022 (17.12+) veya Visual Studio 2026 — *.NET masaüstü geliştirme* iş yükü |
 | Veritabanı | SQL Server **LocalDB** (Visual Studio ile gelir) veya SQL Server Express |
-| DevExpress | WinForms 25.1 (lisanslı veya deneme sürümü kurulu olmalı; NuGet paketleri yerel DevExpress kaynağından gelir) |
+| DevExpress | WinForms 26.1 (lisanslı veya deneme sürümü kurulu olmalı; NuGet paketleri yerel DevExpress kaynağından gelir) |
 | Yapay zeka (isteğe bağlı) | Google Gemini API anahtarı — [Google AI Studio](https://aistudio.google.com) üzerinden ücretsiz alınabilir |
 
 ### Adımlar
@@ -179,7 +179,7 @@ dotnet test
 | Belirti | Çözüm |
 |---|---|
 | *Veritabanına bağlanılamadı* | `sqllocaldb info` ile LocalDB'nin kurulu olduğunu kontrol edin; Express kullanıyorsanız bağlantı dizesini güncelleyin. |
-| DevExpress paketleri bulunamıyor | DevExpress 25.1 kurulumunu yapın; NuGet kaynaklarında *DevExpress 25.1 Local* görünmelidir (`dotnet nuget list source`). |
+| DevExpress paketleri bulunamıyor | DevExpress 26.1 kurulumunu yapın; NuGet kaynaklarında *DevExpress 26.1 Local* görünmelidir (`dotnet nuget list source`). |
 | *API anahtarı geçersiz* / *Model bulunamadı* | `Ai:ApiKey` değerini ve `Ai:Model` değerinin AI Studio'daki güncel model adlarından biri olduğunu kontrol edin. |
 | Beklenmeyen hata | Ayrıntılar `%LOCALAPPDATA%\ProcureFlow\logs` klasörüne yazılır. |
 
