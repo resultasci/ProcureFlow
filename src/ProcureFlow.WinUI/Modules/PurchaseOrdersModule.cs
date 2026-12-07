@@ -27,6 +27,8 @@ public class PurchaseOrdersModule : ModuleBase
         _receive = AddButton("Mal Kabul", Icons.Receive, ReceiveAsync);
         _invoice = AddButton("Fatura Oluştur", Icons.Invoice, CreateInvoiceAsync);
         _cancel = AddButton("İptal Et", Icons.Cancel, CancelAsync);
+        AddButton("Geçmiş", Icons.History, () => Selected is { } r ? ShowHistoryAsync("PurchaseOrder", r.Id, r.DocumentNo) : Task.CompletedTask,
+            "Seçili siparişte kimin ne zaman neyi değiştirdiğini gösterir.", showOverlay: false);
         _print = AddButton("Sipariş Formu", Icons.Print, PrintAsync, "Siparişi imza alanlı form olarak açar; yazdırılabilir veya PDF olarak kaydedilebilir.", showOverlay: false, shortcut: Keys.Control | Keys.P);
         AddToolbarSeparator();
         AddButton("Yenile", Icons.Refresh, LoadDataAsync, shortcut: Keys.F5);

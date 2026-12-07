@@ -29,6 +29,8 @@ public abstract class CrudModuleBase<T, TService> : ModuleBase
         AddButton("Yeni", Icons.Add, NewAsync, shortcut: Keys.Control | Keys.N, primary: true);
         AddButton("Düzenle", Icons.Edit, EditAsync, shortcut: Keys.F2);
         AddButton("Sil", Icons.Delete, DeleteAsync);
+        AddButton("Geçmiş", Icons.History, () => ActiveView.Focused<T>() is { } row ? ShowHistoryAsync(typeof(T).Name, row.Id, Caption) : Task.CompletedTask,
+            "Seçili kayıtta kimin ne zaman neyi değiştirdiğini gösterir.", showOverlay: false);
         AddToolbarSeparator();
         AddButton("Yenile", Icons.Refresh, LoadDataAsync, shortcut: Keys.F5);
         AddButton("Excel'e Aktar", Icons.Excel, () => { Grid.ExportToExcel(FindForm()!, Caption); return Task.CompletedTask; });

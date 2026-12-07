@@ -2,6 +2,8 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using ProcureFlow.Business.Ai;
 using ProcureFlow.Business.Approvals;
+using ProcureFlow.Business.Auditing;
+using ProcureFlow.DataAccess.Auditing;
 using ProcureFlow.Business.Common;
 using ProcureFlow.Business.Notifications;
 using ProcureFlow.Business.Numbering;
@@ -21,7 +23,9 @@ public static class ServiceCollectionExtensions
     /// </summary>
     public static IServiceCollection AddProcureFlow(this IServiceCollection services, string connectionString, AiOptions? aiOptions = null)
     {
-        services.AddDbContext<ProcureFlowDbContext>(o => o.UseSqlServer(connectionString), ServiceLifetime.Scoped);
+        services.AddDbContext<ProcureFlowDbContext>(
+            (sp, o) => o.UseSqlServer(connectionString).AddInterceptors(sp.GetRequiredService<AuditSaveChangesInterceptor>()),
+            ServiceLifetime.Scoped);
         return services.AddProcureFlowCore(aiOptions);
     }
 
@@ -51,6 +55,11 @@ public static class ServiceCollectionExtensions
         services.AddScoped<PurchaseOrderService>();
         services.AddScoped<InvoiceService>();
         services.AddScoped<DashboardService>();
+
+        // Hareket geçmişi: her SaveChanges, EF Core ara katmanı tarafından AuditLogs tablosuna işlenir.
+        services.AddScoped<IAuditContext, SessionAuditContext>();
+        services.AddScoped<AuditSaveChangesInterceptor>();
+        services.AddScoped<AuditService>();
 
         // Bildirim kaynakları: her uyarı türü ayrı bir sınıftır, NotificationService hepsini birlikte çalıştırır.
         services.AddScoped<INotificationSource, PendingApprovalSource>();

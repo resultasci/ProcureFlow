@@ -189,6 +189,7 @@ public class MainForm : FluentDesignForm
             var organization = Group("Organizasyon");
             organization.Elements.Add(Item<DepartmentsModule>("Departmanlar", Icons.Department));
             organization.Elements.Add(Item<EmployeesModule>("Personel", Icons.Employee));
+            organization.Elements.Add(Item<AuditLogModule>("Hareket Geçmişi", Icons.History));
             _menu.Elements.Add(organization);
         }
     }

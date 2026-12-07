@@ -41,6 +41,14 @@ public abstract class ModuleBase : XtraUserControl
 
     protected T Get<T>() where T : notnull => Services.GetRequiredService<T>();
 
+    /// <summary>Seçili kaydın hareket geçmişini (kalemleri ve imzalarıyla) pencerede gösterir.</summary>
+    protected async Task ShowHistoryAsync(string entityType, int entityId, string title)
+    {
+        var entries = await Get<ProcureFlow.Business.Auditing.AuditService>().GetTimelineAsync(entityType, entityId);
+        using var form = new ProcureFlow.WinUI.Forms.AuditTimelineForm(title, entries);
+        form.ShowDialog(FindForm());
+    }
+
     /// <summary>Başka bir ekranın açılmasını ister (ör. dashboard kartından talepler ekranına geçiş).</summary>
     public event Action<Type>? OpenModuleRequested;
 

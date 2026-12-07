@@ -34,6 +34,8 @@ public class PurchaseRequestsModule : ModuleBase
         _approve = AddButton("Onayla", Icons.Approve, ApproveAsync);
         _reject = AddButton("Reddet", Icons.Reject, RejectAsync);
         _cancel = AddButton("İptal Et", Icons.Cancel, CancelAsync);
+        AddButton("Geçmiş", Icons.History, () => Selected is { } r ? ShowHistoryAsync("PurchaseRequest", r.Id, r.RequestNo) : Task.CompletedTask,
+            "Seçili talepte kimin ne zaman neyi değiştirdiğini gösterir.", showOverlay: false);
         AddToolbarSeparator();
         AddButton("Kritik Stoktan Talep", Icons.Warning, CreateFromCriticalStockAsync,
             "Stoğu minimum seviyenin altına düşen ürünler için otomatik talep taslağı hazırlar.");
@@ -131,7 +133,7 @@ public class PurchaseRequestsModule : ModuleBase
     private void BuildProgressBar()
     {
         _progress.Dock = DockStyle.Top;
-        _progress.Height = 92;
+        _progress.Height = 112;
         _progress.Padding = new Padding(24, 8, 24, 4);
         foreach (var step in Steps)
             _progress.Items.Add(new StepProgressBarItem(step));

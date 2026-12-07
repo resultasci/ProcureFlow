@@ -38,7 +38,8 @@ public sealed class TestEnvironment : IAsyncDisposable
     {
         var dbName = Guid.NewGuid().ToString();
         var services = new ServiceCollection();
-        services.AddDbContext<ProcureFlowDbContext>(o => o.UseInMemoryDatabase(dbName));
+        services.AddDbContext<ProcureFlowDbContext>((sp, o) => o.UseInMemoryDatabase(dbName)
+            .AddInterceptors(sp.GetRequiredService<ProcureFlow.DataAccess.Auditing.AuditSaveChangesInterceptor>()));
         services.AddProcureFlowCore();
         services.AddSingleton<IDateTimeProvider>(Clock);
         configure?.Invoke(services);
@@ -61,6 +62,7 @@ public sealed class TestEnvironment : IAsyncDisposable
 
     private async Task SeedAsync()
     {
+        using var _ = ProcureFlow.DataAccess.Auditing.AuditScope.Suppress();
         var hasher = Get<IPasswordHasher>();
 
         It = new Department { Code = "BT", Name = "Bilgi Teknolojileri", AnnualBudget = 100_000m };

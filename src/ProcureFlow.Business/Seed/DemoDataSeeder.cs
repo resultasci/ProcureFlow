@@ -3,6 +3,7 @@ using ProcureFlow.Business.Approvals;
 using ProcureFlow.Business.Common;
 using ProcureFlow.Business.Security;
 using ProcureFlow.DataAccess.Context;
+using ProcureFlow.DataAccess.Auditing;
 using ProcureFlow.Entities.Catalog;
 using ProcureFlow.Entities.Documents;
 using ProcureFlow.Entities.Enums;
@@ -48,6 +49,8 @@ public sealed class DemoDataSeeder
         if (await _db.Departments.IgnoreQueryFilters().AnyAsync())
             return false;
 
+        // Demo verisi "kullanıcı işlemi" değildir; hareket geçmişine yazılmaz.
+        using var _ = AuditScope.Suppress();
         var departments = CreateDepartments();
         var employees = CreateEmployees(departments);
         var categories = CreateCategories();
@@ -193,7 +196,8 @@ public sealed class DemoDataSeeder
             employees.FirstOrDefault(e => e.DepartmentId == d.Id && e.Role == UserRole.DepartmanYoneticisi) ?? admin;
 
         Employee RequesterOf(Department d) =>
-            employees.Where(e => e.DepartmentId == d.Id).OrderBy(_ => _random.Next()).FirstOrDefault() ?? admin;
+            employees.Where(e => e.DepartmentId == d.Id && e.Role != UserRole.DepartmanYoneticisi).OrderBy(_ => _random.Next()).FirstOrDefault()
+            ?? employees.FirstOrDefault(e => e.DepartmentId == d.Id) ?? admin; // yönetici kendi talebini onaylayamaz
 
         var scenarios = new (string Title, string Dept, (string Code, decimal Qty)[] Items)[]
         {

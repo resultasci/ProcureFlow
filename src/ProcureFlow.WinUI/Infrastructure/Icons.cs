@@ -46,6 +46,11 @@ public static class Icons
     public const string Money = "svgimages/icon%20builder/business_money.svg";
     public const string Show = "svgimages/xaf/state_itemvisibility_show.svg";
     public const string Hide = "svgimages/xaf/state_itemvisibility_hide.svg";
+    public const string History = "svgimages/business%20objects/bo_audit_changehistory.svg";
+    public const string Budget = "svgimages/icon%20builder/shopping_wallet.svg";
+    public const string Scorecard = "svgimages/business%20objects/bo_kpi_scorecard.svg";
+    public const string Question = "svgimages/icon%20builder/actions_question.svg";
+    public const string Import = "svgimages/xaf/action_modeldifferences_import.svg";
 
     public static SvgImage? Get(string key)
     {
