@@ -1,11 +1,118 @@
+using DevExpress.XtraEditors;
+using DevExpress.XtraGrid;
+using DevExpress.XtraGrid.Views.Grid;
+using ProcureFlow.Business.Services;
+using ProcureFlow.Entities.Documents;
+using ProcureFlow.Entities.Enums;
 using ProcureFlow.WinUI.Infrastructure;
 
 namespace ProcureFlow.WinUI.Modules;
 
 public class InvoicesModule : ModuleBase
 {
-    public InvoicesModule(IServiceProvider services) : base(services) { }
-    public override string Caption => "InvoicesModule";
-    public override string IconKey => Icons.Report;
-    public override Task LoadDataAsync() => Task.CompletedTask;
+    private readonly GridControl _grid;
+    private readonly GridView _view;
+    private readonly GridControl _itemsGrid;
+    private readonly GridView _itemsView;
+    private readonly CheckEdit _onlyUnpaid = new() { Text = "Yalnızca ödenmemiş faturalar" };
+    private readonly SimpleButton _pay;
+
+    public InvoicesModule(IServiceProvider services) : base(services)
+    {
+        _pay = AddButton("Ödeme Gir", Icons.Payment, PayAsync);
+        AddToolbarSeparator();
+        AddButton("Yenile", Icons.Refresh, LoadDataAsync);
+        AddButton("Excel'e Aktar", Icons.Excel, () => { _grid!.ExportToExcel(FindForm()!, "Faturalar"); return Task.CompletedTask; });
+        _onlyUnpaid.Properties.AutoWidth = true;
+        _onlyUnpaid.CheckedChanged += async (_, _) => await RunAsync(LoadDataAsync);
+        AddToolbarSeparator();
+        AddToolbarControl(_onlyUnpaid);
+
+        (_grid, _view) = GridSetup.CreateReadOnlyGrid();
+        _view.Text(nameof(Invoice.DocumentNo), "Fatura No", 110);
+        _view.Date(nameof(Invoice.DocumentDate), "Tarih");
+        _view.Text("Supplier.CompanyName", "Tedarikçi", 240);
+        _view.Text("PurchaseOrder.DocumentNo", "Sipariş No", 110);
+        _view.Money(nameof(Invoice.GrandTotal), "Tutar (₺)", sum: true, width: 120);
+        _view.Money(nameof(Invoice.PaidAmount), "Ödenen (₺)", sum: true, width: 120);
+        _view.Money(nameof(Invoice.RemainingAmount), "Kalan (₺)", sum: true, width: 120);
+        _view.Date(nameof(Invoice.DueDate), "Vade");
+        _view.Text(nameof(Invoice.Status), "Durum", 120);
+        _view.ColorizeStatusColumn(nameof(Invoice.Status));
+
+        // Vadesi geçmiş faturalar kırmızı.
+        _view.RowStyle += (_, e) =>
+        {
+            if (e.RowHandle >= 0 && _view.GetRow(e.RowHandle) is Invoice i && i.IsOverdue(DateTime.Today))
+            {
+                e.Appearance.BackColor = Color.FromArgb(40, 229, 57, 53);
+                e.Appearance.ForeColor = Color.Firebrick;
+            }
+        };
+        _view.FocusedRowObjectChanged += (_, _) => ShowDetails();
+
+        (_itemsGrid, _itemsView) = GridSetup.CreateReadOnlyGrid(showFindPanel: false);
+        _itemsView.Text("Product.Code", "Kod", 90);
+        _itemsView.Text("Product.Name", "Ürün", 260);
+        _itemsView.Number(nameof(InvoiceItem.Quantity), "Miktar");
+        _itemsView.Money(nameof(InvoiceItem.UnitPrice), "Birim Fiyat");
+        _itemsView.Money(nameof(InvoiceItem.NetAmount), "Net Tutar", sum: true);
+        _itemsView.Number(nameof(InvoiceItem.VatRate), "KDV %", "n0", 60);
+        _itemsView.Money(nameof(InvoiceItem.VatAmount), "KDV", sum: true);
+        _itemsView.Money(nameof(InvoiceItem.LineTotal), "Toplam", sum: true);
+
+        var split = new SplitContainerControl { Dock = DockStyle.Fill, Horizontal = false, SplitterPosition = 420 };
+        split.Panel1.Controls.Add(_grid);
+        var detail = new GroupControl { Text = "Fatura Kalemleri", Dock = DockStyle.Fill };
+        detail.Controls.Add(_itemsGrid);
+        split.Panel2.Controls.Add(detail);
+        Controls.Add(split);
+        split.BringToFront();
+    }
+
+    public override string Caption => "Faturalar";
+    public override string IconKey => Icons.Invoice;
+
+    private Invoice? Selected => _view.Focused<Invoice>();
+
+    public override async Task LoadDataAsync()
+    {
+        var focusedId = Selected?.Id;
+        _grid.DataSource = await Get<InvoiceService>().GetListAsync(_onlyUnpaid.Checked);
+        if (focusedId is not null)
+            for (var h = 0; h < _view.DataRowCount; h++)
+                if (_view.GetRow(h) is Invoice i && i.Id == focusedId) { _view.FocusedRowHandle = h; break; }
+        ShowDetails();
+    }
+
+    private void ShowDetails()
+    {
+        var invoice = Selected;
+        _itemsGrid.DataSource = invoice?.Items.ToList();
+        _pay.Enabled = invoice is { Status: InvoiceStatus.Odenmedi or InvoiceStatus.KismenOdendi };
+    }
+
+    private async Task PayAsync()
+    {
+        if (Selected is not { } invoice) return;
+
+        var amount = new SpinEdit();
+        amount.Properties.MinValue = 0;
+        amount.Properties.MaxValue = invoice.RemainingAmount;
+        amount.Properties.DisplayFormat.FormatType = DevExpress.Utils.FormatType.Numeric;
+        amount.Properties.DisplayFormat.FormatString = "n2";
+
+        var result = XtraInputBox.Show(new XtraInputBoxArgs
+        {
+            Owner = FindForm(),
+            Caption = $"Ödeme Gir - {invoice.DocumentNo}",
+            Prompt = $"{invoice.Supplier.CompanyName}\nKalan borç: {invoice.RemainingAmount:N2} ₺\n\nÖdeme tutarı:",
+            DefaultResponse = invoice.RemainingAmount,
+            Editor = amount
+        });
+        if (result is null) return;
+
+        await Get<InvoiceService>().RegisterPaymentAsync(invoice.Id, Convert.ToDecimal(result));
+        await LoadDataAsync();
+    }
 }
