@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using ProcureFlow.Business.Ai;
 using ProcureFlow.Business.Common;
 using ProcureFlow.Business.Numbering;
 using ProcureFlow.Business.Security;
@@ -16,14 +17,14 @@ public static class ServiceCollectionExtensions
     /// Veri erişim ve iş katmanı servislerini kaydeder. Masaüstü uygulamasında her form kendi
     /// kapsamını (scope) açar; böylece her ekran kendi DbContext örneğiyle çalışır.
     /// </summary>
-    public static IServiceCollection AddProcureFlow(this IServiceCollection services, string connectionString)
+    public static IServiceCollection AddProcureFlow(this IServiceCollection services, string connectionString, AiOptions? aiOptions = null)
     {
         services.AddDbContext<ProcureFlowDbContext>(o => o.UseSqlServer(connectionString), ServiceLifetime.Scoped);
-        return services.AddProcureFlowCore();
+        return services.AddProcureFlowCore(aiOptions);
     }
 
     /// <summary>DbContext dışındaki tüm servisler (testlerde farklı sağlayıcı ile kullanılabilir).</summary>
-    public static IServiceCollection AddProcureFlowCore(this IServiceCollection services)
+    public static IServiceCollection AddProcureFlowCore(this IServiceCollection services, AiOptions? aiOptions = null)
     {
         services.AddScoped(typeof(IRepository<>), typeof(Repository<>));
 
@@ -44,6 +45,12 @@ public static class ServiceCollectionExtensions
         services.AddScoped<PurchaseOrderService>();
         services.AddScoped<InvoiceService>();
         services.AddScoped<DashboardService>();
+
+        // Yapay zeka: tek HttpClient örneği uygulama boyunca paylaşılır (soket tükenmesini önler).
+        var ai = aiOptions ?? new AiOptions();
+        services.AddSingleton(ai);
+        services.AddSingleton<IAiTextGenerator>(_ => new GeminiTextGenerator(new HttpClient(), ai));
+        services.AddScoped<AiAssistantService>();
 
         services.AddScoped<DemoDataSeeder>();
         services.AddScoped<DatabaseInitializer>();

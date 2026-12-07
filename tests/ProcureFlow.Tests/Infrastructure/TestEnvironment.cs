@@ -34,21 +34,23 @@ public sealed class TestEnvironment : IAsyncDisposable
     public Supplier SupplierA { get; private set; } = null!;
     public Supplier SupplierB { get; private set; } = null!;
 
-    private TestEnvironment()
+    private TestEnvironment(Action<IServiceCollection>? configure)
     {
         var dbName = Guid.NewGuid().ToString();
         var services = new ServiceCollection();
         services.AddDbContext<ProcureFlowDbContext>(o => o.UseInMemoryDatabase(dbName));
         services.AddProcureFlowCore();
         services.AddSingleton<IDateTimeProvider>(Clock);
+        configure?.Invoke(services);
 
         _root = services.BuildServiceProvider();
         _scope = _root.CreateScope();
     }
 
-    public static async Task<TestEnvironment> CreateAsync()
+    /// <param name="configure">Servisleri değiştirmek için (ör. sahte yapay zeka sağlayıcısı).</param>
+    public static async Task<TestEnvironment> CreateAsync(Action<IServiceCollection>? configure = null)
     {
-        var env = new TestEnvironment();
+        var env = new TestEnvironment(configure);
         await env.SeedAsync();
         return env;
     }
