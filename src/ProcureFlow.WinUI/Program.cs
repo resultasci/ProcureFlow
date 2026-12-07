@@ -97,8 +97,25 @@ internal static class Program
 
         var services = new ServiceCollection();
         services.AddSingleton(configuration);
-        services.AddProcureFlow(connectionString, ReadAiOptions(configuration));
+        services.AddProcureFlow(connectionString, ReadAiOptions(configuration), ReadEmailOptions(configuration));
         return services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true });
+    }
+
+    /// <summary>"Email" bölümü; parola için PROCUREFLOW_Email__Password ortam değişkeni önerilir.</summary>
+    private static ProcureFlow.Business.Email.EmailOptions ReadEmailOptions(IConfiguration configuration)
+    {
+        var options = new ProcureFlow.Business.Email.EmailOptions
+        {
+            Enabled = bool.TryParse(configuration["Email:Enabled"], out var enabled) && enabled,
+            Host = configuration["Email:Host"],
+            UserName = configuration["Email:UserName"],
+            Password = configuration["Email:Password"],
+            FromAddress = configuration["Email:FromAddress"]
+        };
+        if (int.TryParse(configuration["Email:Port"], out var port)) options.Port = port;
+        if (bool.TryParse(configuration["Email:UseSsl"], out var ssl)) options.UseSsl = ssl;
+        if (configuration["Email:FromName"] is { Length: > 0 } name) options.FromName = name;
+        return options;
     }
 
     private static ProcureFlow.Business.Ai.AiOptions ReadAiOptions(IConfiguration configuration)

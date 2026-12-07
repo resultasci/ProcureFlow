@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using ProcureFlow.Business.Ai;
 using ProcureFlow.Business.Approvals;
 using ProcureFlow.Business.Auditing;
@@ -21,16 +22,16 @@ public static class ServiceCollectionExtensions
     /// Veri erişim ve iş katmanı servislerini kaydeder. Masaüstü uygulamasında her form kendi
     /// kapsamını (scope) açar; böylece her ekran kendi DbContext örneğiyle çalışır.
     /// </summary>
-    public static IServiceCollection AddProcureFlow(this IServiceCollection services, string connectionString, AiOptions? aiOptions = null)
+    public static IServiceCollection AddProcureFlow(this IServiceCollection services, string connectionString, AiOptions? aiOptions = null, Email.EmailOptions? emailOptions = null)
     {
         services.AddDbContext<ProcureFlowDbContext>(
             (sp, o) => o.UseSqlServer(connectionString).AddInterceptors(sp.GetRequiredService<AuditSaveChangesInterceptor>()),
             ServiceLifetime.Scoped);
-        return services.AddProcureFlowCore(aiOptions);
+        return services.AddProcureFlowCore(aiOptions, emailOptions);
     }
 
     /// <summary>DbContext dışındaki tüm servisler (testlerde farklı sağlayıcı ile kullanılabilir).</summary>
-    public static IServiceCollection AddProcureFlowCore(this IServiceCollection services, AiOptions? aiOptions = null)
+    public static IServiceCollection AddProcureFlowCore(this IServiceCollection services, AiOptions? aiOptions = null, Email.EmailOptions? emailOptions = null)
     {
         services.AddScoped(typeof(IRepository<>), typeof(Repository<>));
 
@@ -81,6 +82,12 @@ public static class ServiceCollectionExtensions
         services.AddSingleton(ai);
         services.AddSingleton<IAiTextGenerator>(_ => new GeminiTextGenerator(new HttpClient(), ai));
         services.AddScoped<AiAssistantService>();
+
+        // E-posta: ayarlanmamışsa gönderici sessizce devre dışıdır.
+        var email = emailOptions ?? new Email.EmailOptions();
+        services.AddSingleton(email);
+        services.TryAddSingleton<Email.IEmailSender>(_ => new Email.SmtpEmailSender(email));
+        services.AddScoped<Email.WorkflowMailer>();
 
         services.AddScoped<DemoDataSeeder>();
         services.AddScoped<DatabaseInitializer>();

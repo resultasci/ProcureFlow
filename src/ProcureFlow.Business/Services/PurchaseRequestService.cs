@@ -36,6 +36,7 @@ public class PurchaseRequestService
     private readonly ApprovalChain _chain;
     private readonly UserSession _session;
     private readonly IDateTimeProvider _clock;
+    private readonly Email.WorkflowMailer? _mailer;
     private readonly PurchaseRequestValidator _validator = new();
 
     public PurchaseRequestService(
@@ -45,8 +46,10 @@ public class PurchaseRequestService
         BudgetService budget,
         ApprovalChain chain,
         UserSession session,
-        IDateTimeProvider clock)
+        IDateTimeProvider clock,
+        Email.WorkflowMailer? mailer = null)
     {
+        _mailer = mailer;
         _requests = requests;
         _products = products;
         _numbers = numbers;
@@ -150,6 +153,7 @@ public class PurchaseRequestService
         request.RejectionReason = null;
         VoidApprovals(request); // yeniden gönderilen talep zincire baştan girer
         await _requests.SaveChangesAsync();
+        if (_mailer is not null) await _mailer.PendingApprovalAsync(request);
     }
 
     /// <summary>Talebin tutarına göre imzası gereken onay seviyeleri.</summary>
@@ -194,6 +198,11 @@ public class PurchaseRequestService
         }
 
         await _requests.SaveChangesAsync();
+        if (_mailer is not null)
+        {
+            if (decision.Outcome == ApprovalOutcome.Completed) await _mailer.DecisionAsync(request, approved: true);
+            else await _mailer.PendingApprovalAsync(request); // bir üst seviyeye iletildi
+        }
         return decision;
     }
 
@@ -217,6 +226,7 @@ public class PurchaseRequestService
         request.ApprovedById = approver.Id;
         request.ApprovedAt = _clock.Now;
         await _requests.SaveChangesAsync();
+        if (_mailer is not null) await _mailer.DecisionAsync(request, approved: false);
     }
 
     public async Task CancelAsync(int id)
