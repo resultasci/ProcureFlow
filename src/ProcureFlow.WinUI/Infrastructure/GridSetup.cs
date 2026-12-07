@@ -9,7 +9,9 @@ namespace ProcureFlow.WinUI.Infrastructure;
 /// <summary>Tüm ızgaralarda ortak görünüm ve davranış ayarları.</summary>
 public static class GridSetup
 {
-    public static (GridControl Grid, GridView View) CreateReadOnlyGrid(bool showFindPanel = true)
+    /// <param name="showFindPanel">Liste üstünde arama kutusu gösterilsin mi.</param>
+    /// <param name="emptyText">Liste boşken ortada gösterilen yönlendirici mesaj.</param>
+    public static (GridControl Grid, GridView View) CreateReadOnlyGrid(bool showFindPanel = true, string emptyText = "Henüz kayıt yok.")
     {
         var grid = new GridControl { Dock = DockStyle.Fill };
         var view = new GridView(grid);
@@ -20,8 +22,13 @@ public static class GridSetup
         view.OptionsBehavior.ReadOnly = true;
         view.OptionsView.ShowGroupPanel = false;
         view.OptionsView.ShowIndicator = false;
-        view.OptionsView.EnableAppearanceEvenRow = true;
+        // Modern, ferah görünüm: dikey çizgi yok, satırlar daha yüksek.
+        view.OptionsView.ShowVerticalLines = DevExpress.Utils.DefaultBoolean.False;
+        view.OptionsView.EnableAppearanceEvenRow = false;
+        view.RowHeight = 34;
+        view.ColumnPanelRowHeight = 34;
         view.OptionsView.ColumnAutoWidth = true;
+        view.SetEmptyText(emptyText);
         view.OptionsSelection.EnableAppearanceFocusedCell = false;
         view.FocusRectStyle = DrawFocusRectStyle.RowFullFocus;
         view.OptionsFind.AlwaysVisible = showFindPanel;
@@ -36,6 +43,33 @@ public static class GridSetup
         };
 
         return (grid, view);
+    }
+
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<GridView, string> EmptyTexts = new();
+
+    /// <summary>
+    /// Liste boşken ortada gösterilecek mesajı ayarlar. Arama yapılmışsa "eşleşen kayıt yok" mesajı gösterilir.
+    /// </summary>
+    public static void SetEmptyText(this GridView view, string text)
+    {
+        if (!EmptyTexts.TryGetValue(view, out _))
+        {
+            view.CustomDrawEmptyForeground += (_, e) =>
+            {
+                if (view.RowCount > 0) return;
+                var message = string.IsNullOrWhiteSpace(view.FindFilterText)
+                    ? EmptyTexts.TryGetValue(view, out var t) ? t : string.Empty
+                    : "Aramanızla eşleşen kayıt bulunamadı.";
+                if (message.Length == 0) return;
+
+                using var font = new Font(e.Appearance.GetFont().FontFamily, 11f);
+                using var format = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
+                var area = new Rectangle(e.Bounds.X + 20, e.Bounds.Y, e.Bounds.Width - 40, Math.Min(e.Bounds.Height, 160));
+                e.Cache.DrawString(message, font, e.Cache.GetSolidBrush(Color.Gray), area, format);
+                e.Handled = true;
+            };
+        }
+        EmptyTexts.AddOrUpdate(view, text);
     }
 
     public static GridColumn Text(this GridView view, string field, string caption, int width = 0)
@@ -86,7 +120,7 @@ public static class GridSetup
         return col;
     }
 
-    public static T? Focused<T>(this GridView view) where T : class => view.GetFocusedRow() as T;
+    public static T? Focused<T>(this DevExpress.XtraGrid.Views.Base.ColumnView view) where T : class => view.GetFocusedRow() as T;
 
     /// <summary>Izgarayı kullanıcının seçtiği konuma Excel dosyası olarak aktarır.</summary>
     public static void ExportToExcel(this GridControl grid, IWin32Window owner, string defaultName)

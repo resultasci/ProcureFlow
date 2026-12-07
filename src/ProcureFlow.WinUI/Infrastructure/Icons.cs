@@ -38,6 +38,12 @@ public static class Icons
     public const string Logout = "svgimages/outlook%20inspired/close.svg";
     public const string Skin = "svgimages/business%20objects/bo_appearance.svg";
     public const string Report = "svgimages/business%20objects/bo_report.svg";
+    public const string Close = "svgimages/outlook%20inspired/close.svg";
+    public const string Sun = "svgimages/icon%20builder/weather_sunny.svg";
+    public const string Moon = "svgimages/icon%20builder/weather_moon.svg";
+    public const string Money = "svgimages/icon%20builder/business_money.svg";
+    public const string Show = "svgimages/xaf/state_itemvisibility_show.svg";
+    public const string Hide = "svgimages/xaf/state_itemvisibility_hide.svg";
 
     public static SvgImage? Get(string key)
     {
