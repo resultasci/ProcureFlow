@@ -1,16 +1,130 @@
+using System.Globalization;
+using DevExpress.LookAndFeel;
+using DevExpress.XtraEditors;
+using DevExpress.XtraSplashScreen;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using ProcureFlow.Business.DependencyInjection;
+using ProcureFlow.Business.Seed;
+using ProcureFlow.WinUI.Forms;
+using ProcureFlow.WinUI.Infrastructure;
+
 namespace ProcureFlow.WinUI;
 
-static class Program
+internal static class Program
 {
-    /// <summary>
-    ///  The main entry point for the application.
-    /// </summary>
     [STAThread]
-    static void Main()
+    private static void Main()
     {
-        // To customize application configuration such as set high DPI settings or default font,
-        // see https://aka.ms/applicationconfiguration.
         ApplicationConfiguration.Initialize();
-        Application.Run(new Form1());
-    }    
+        ConfigureCulture();
+        WindowsFormsSettings.SetPerMonitorDpiAware();
+        UserLookAndFeel.Default.SetSkinStyle(SkinStyle.WXI);
+
+        Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
+        Application.ThreadException += (_, e) =>
+        {
+            ErrorLog.Write(e.Exception);
+            Messages.ShowError(null, e.Exception);
+        };
+        AppDomain.CurrentDomain.UnhandledException += (_, e) =>
+        {
+            if (e.ExceptionObject is not Exception ex) return;
+            ErrorLog.Write(ex);
+            Messages.ShowError(null, ex);
+        };
+
+        var configuration = BuildConfiguration();
+        using var services = BuildServices(configuration);
+
+        if (!InitializeDatabase(services, configuration))
+            return;
+
+        // Oturum kapatılınca giriş ekranına geri dön.
+        try
+        {
+            while (true)
+            {
+                using (var loginScope = services.CreateScope())
+                {
+                    using var login = ActivatorUtilities.CreateInstance<LoginForm>(loginScope.ServiceProvider);
+                    if (login.ShowDialog() != DialogResult.OK)
+                        return;
+                }
+
+                using var main = ActivatorUtilities.CreateInstance<MainForm>(services);
+                Application.Run(main);
+
+                if (!main.LogoutRequested)
+                    return;
+
+                services.GetRequiredService<ProcureFlow.Business.Common.UserSession>().SignOut();
+            }
+        }
+        catch (Exception ex)
+        {
+            ErrorLog.Write(ex);
+            Messages.ShowError(null, ex);
+        }
+    }
+
+    private static void ConfigureCulture()
+    {
+        var turkish = new CultureInfo("tr-TR");
+        CultureInfo.DefaultThreadCurrentCulture = turkish;
+        CultureInfo.DefaultThreadCurrentUICulture = turkish;
+        Thread.CurrentThread.CurrentCulture = turkish;
+        Thread.CurrentThread.CurrentUICulture = turkish;
+    }
+
+    /// <summary>
+    /// Ayarlar sırasıyla appsettings.example.json → appsettings.json → PROCUREFLOW_ ortam değişkenlerinden okunur.
+    /// Gizli bilgiler (API anahtarı) yalnızca git'e eklenmeyen appsettings.json veya ortam değişkenlerinde tutulur.
+    /// </summary>
+    private static IConfiguration BuildConfiguration() =>
+        new ConfigurationBuilder()
+            .SetBasePath(AppContext.BaseDirectory)
+            .AddJsonFile("appsettings.example.json", optional: true)
+            .AddJsonFile("appsettings.json", optional: true)
+            .AddEnvironmentVariables("PROCUREFLOW_")
+            .Build();
+
+    private static ServiceProvider BuildServices(IConfiguration configuration)
+    {
+        var connectionString = configuration.GetConnectionString("ProcureFlow")
+                               ?? throw new InvalidOperationException("ProcureFlow bağlantı dizesi bulunamadı (appsettings.json).");
+
+        var services = new ServiceCollection();
+        services.AddSingleton(configuration);
+        services.AddProcureFlow(connectionString);
+        return services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true });
+    }
+
+    private static bool InitializeDatabase(IServiceProvider services, IConfiguration configuration)
+    {
+        Exception? error = null;
+        SplashScreenManager.ShowDefaultWaitForm("ProcureFlow", "Veritabanı hazırlanıyor...");
+        try
+        {
+            using var scope = services.CreateScope();
+            var seed = !bool.TryParse(configuration["App:SeedDemoData"], out var value) || value;
+            scope.ServiceProvider.GetRequiredService<DatabaseInitializer>().InitializeAsync(seed).GetAwaiter().GetResult();
+        }
+        catch (Exception ex)
+        {
+            error = ex;
+        }
+        finally
+        {
+            SplashScreenManager.CloseDefaultWaitForm();
+        }
+
+        if (error is null)
+            return true;
+
+        XtraMessageBox.Show(
+            "Veritabanına bağlanılamadı. appsettings.json dosyasındaki bağlantı dizesini kontrol edin.\n\n" + error.Message,
+            "ProcureFlow", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        return false;
+    }
 }
