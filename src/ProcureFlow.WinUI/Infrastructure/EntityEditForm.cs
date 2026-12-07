@@ -13,6 +13,8 @@ public abstract class EntityEditForm<T> : XtraForm where T : BaseEntity
 {
     private readonly Func<T, Task> _save;
     private readonly SimpleButton _saveButton = new() { Text = "Kaydet" };
+    private readonly LabelControl _errorSummary;
+    private readonly DevExpress.XtraEditors.DXErrorProvider.DXErrorProvider _errors;
 
     protected EntityEditForm(T entity, string title, Func<T, Task> save, int width = 520, int height = 420)
     {
@@ -29,6 +31,20 @@ public abstract class EntityEditForm<T> : XtraForm where T : BaseEntity
 
         Layout = new LayoutControl { Dock = DockStyle.Fill };
         Controls.Add(Layout);
+
+        // Doğrulama hataları mesaj kutusu yerine formun üstünde ve ilgili alanın yanında gösterilir.
+        _errorSummary = new LabelControl
+        {
+            Dock = DockStyle.Top,
+            AutoSizeMode = LabelAutoSizeMode.Vertical,
+            AllowHtmlString = true,
+            Padding = new Padding(14, 10, 14, 4),
+            Visible = false
+        };
+        _errorSummary.Appearance.ForeColor = StatusColors.Red;
+        _errorSummary.Appearance.TextOptions.WordWrap = DevExpress.Utils.WordWrap.Wrap;
+        Controls.Add(_errorSummary);
+        _errors = new DevExpress.XtraEditors.DXErrorProvider.DXErrorProvider(this);
 
         // Genişlik baştan verilir; aksi halde sağa sabitlenen butonlar panel genişleyince pencere dışına kayar.
         var buttons = new PanelControl { Dock = DockStyle.Bottom, Width = width, Height = 52, BorderStyle = BorderStyles.NoBorder };
@@ -66,6 +82,7 @@ public abstract class EntityEditForm<T> : XtraForm where T : BaseEntity
     {
         // Odaktaki editörün değerini kaynağa yaz.
         Validate();
+        ClearErrors();
         _saveButton.Enabled = false;
         UseWaitCursor = true;
         try
@@ -74,6 +91,10 @@ public abstract class EntityEditForm<T> : XtraForm where T : BaseEntity
             await _save(Entity);
             DialogResult = DialogResult.OK;
             Close();
+        }
+        catch (ProcureFlow.Business.Common.ValidationException ex)
+        {
+            ShowErrors(ex.Errors);
         }
         catch (Exception ex)
         {
@@ -84,6 +105,37 @@ public abstract class EntityEditForm<T> : XtraForm where T : BaseEntity
             UseWaitCursor = false;
             _saveButton.Enabled = true;
         }
+    }
+
+    /// <summary>
+    /// Doğrulama hatalarını formun üstünde listeler ve mesajı alan adıyla başlayan editörün yanına
+    /// kırmızı uyarı simgesi koyar (ör. "Vergi numarası boş bırakılamaz." → Vergi Numarası alanı).
+    /// </summary>
+    private void ShowErrors(IReadOnlyList<string> errors)
+    {
+        var culture = new System.Globalization.CultureInfo("tr-TR");
+        BaseEdit? first = null;
+        foreach (var item in Layout.Root.Items.OfType<LayoutControlItem>())
+        {
+            if (item.Control is not BaseEdit editor || string.IsNullOrWhiteSpace(item.Text)) continue;
+            // "Tahmini birim fiyat (₺)" gibi başlıklardaki birim kısmı eşleştirmede yok sayılır.
+            var caption = System.Text.RegularExpressions.Regex.Replace(item.Text, @"\s*\(.*?\)", string.Empty).Trim().TrimEnd(':');
+            var message = errors.FirstOrDefault(e => e.StartsWith(caption + " ", true, culture));
+            if (message is null) continue;
+            _errors.SetError(editor, message, DevExpress.XtraEditors.DXErrorProvider.ErrorType.Critical);
+            first ??= editor;
+        }
+
+        _errorSummary.Text = "<b>Kaydedilemedi, lütfen şunları düzeltin:</b><br>" +
+                             string.Join("<br>", errors.Select(e => "•  " + e.Replace("<", "‹").Replace(">", "›")));
+        _errorSummary.Visible = true;
+        first?.Focus();
+    }
+
+    private void ClearErrors()
+    {
+        _errors.ClearErrors();
+        _errorSummary.Visible = false;
     }
 
     /// <summary>Bağlı olmayan alanları (ör. parola) varlığa aktarmak için kanca.</summary>
