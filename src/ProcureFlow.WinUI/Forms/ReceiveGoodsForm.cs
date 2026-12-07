@@ -76,7 +76,8 @@ public class ReceiveGoodsForm : XtraForm
             }
         };
 
-        var buttons = new PanelControl { Dock = DockStyle.Bottom, Height = 54, BorderStyle = BorderStyles.NoBorder };
+        // Genişlik baştan verilir; aksi halde sağa sabitlenen butonlar panel genişleyince pencere dışına kayar.
+        var buttons = new PanelControl { Dock = DockStyle.Bottom, Width = ClientSize.Width, Height = 54, BorderStyle = BorderStyles.NoBorder };
         var fill = new SimpleButton { Text = "Tümü Eksiksiz Geldi", Size = new Size(170, 32), Location = new Point(10, 10) };
         fill.Click += (_, _) => { foreach (var r in _rows) r.Incoming = r.Remaining; view.RefreshData(); };
         var save = new SimpleButton { Text = "Mal Kabulü Kaydet", Size = new Size(160, 32), Location = new Point(ClientSize.Width - 284, 10) };

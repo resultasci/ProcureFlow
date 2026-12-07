@@ -119,7 +119,8 @@ public class QuotationEditForm : XtraForm
         layout.EndUpdate();
         Controls.Add(layout);
 
-        var buttons = new PanelControl { Dock = DockStyle.Bottom, Height = 54, BorderStyle = BorderStyles.NoBorder };
+        // Genişlik baştan verilir; aksi halde sağa sabitlenen butonlar panel genişleyince pencere dışına kayar.
+        var buttons = new PanelControl { Dock = DockStyle.Bottom, Width = ClientSize.Width, Height = 54, BorderStyle = BorderStyles.NoBorder };
         var save = new SimpleButton { Text = "Teklifi Kaydet", Size = new Size(140, 32), Location = new Point(ClientSize.Width - 264, 10) };
         save.ImageOptions.SvgImage = Icons.Get(Icons.Approve);
         save.ImageOptions.SvgImageSize = new Size(16, 16);

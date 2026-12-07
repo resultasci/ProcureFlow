@@ -30,7 +30,8 @@ public abstract class EntityEditForm<T> : XtraForm where T : BaseEntity
         Layout = new LayoutControl { Dock = DockStyle.Fill };
         Controls.Add(Layout);
 
-        var buttons = new PanelControl { Dock = DockStyle.Bottom, Height = 52, BorderStyle = BorderStyles.NoBorder };
+        // Genişlik baştan verilir; aksi halde sağa sabitlenen butonlar panel genişleyince pencere dışına kayar.
+        var buttons = new PanelControl { Dock = DockStyle.Bottom, Width = width, Height = 52, BorderStyle = BorderStyles.NoBorder };
         var cancel = new SimpleButton { Text = "Vazgeç", DialogResult = DialogResult.Cancel, Size = new Size(100, 32) };
         _saveButton.Size = new Size(110, 32);
         _saveButton.ImageOptions.SvgImage = Icons.Get(Icons.Approve);
