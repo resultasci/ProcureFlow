@@ -8,12 +8,12 @@ namespace ProcureFlow.WinUI.Modules;
 
 public class DashboardModule : ModuleBase
 {
-    private readonly KpiTile _pending = new("Onay bekleyen talep", Color.FromArgb(255, 152, 0));
-    private readonly KpiTile _openOrders = new("Açık sipariş", Color.FromArgb(33, 150, 243));
-    private readonly KpiTile _monthSpend = new("Bu ay harcama", Color.FromArgb(76, 175, 80));
-    private readonly KpiTile _yearSpend = new("Bu yıl harcama", Color.FromArgb(0, 150, 136));
-    private readonly KpiTile _overdue = new("Vadesi geçen fatura", Color.FromArgb(229, 57, 53));
-    private readonly KpiTile _criticalStock = new("Kritik stok", Color.FromArgb(156, 39, 176));
+    private readonly KpiTile _pending = new("Onay bekleyen talep", StatusColors.Orange, Icons.Request);
+    private readonly KpiTile _openOrders = new("Açık sipariş", StatusColors.Blue, Icons.Order);
+    private readonly KpiTile _monthSpend = new("Bu ay harcama", StatusColors.Green, Icons.Invoice);
+    private readonly KpiTile _yearSpend = new("Bu yıl harcama", Color.FromArgb(0, 150, 136), Icons.Money);
+    private readonly KpiTile _overdue = new("Vadesi geçen fatura", StatusColors.Red, Icons.Unpaid);
+    private readonly KpiTile _criticalStock = new("Kritik stok", StatusColors.Purple, Icons.Warning);
 
     private readonly ChartControl _monthlyChart = new() { Dock = DockStyle.Fill };
     private readonly ChartControl _categoryChart = new() { Dock = DockStyle.Fill };
@@ -29,15 +29,16 @@ public class DashboardModule : ModuleBase
 
     public override string Caption => "Gösterge Paneli";
     public override string IconKey => Icons.Dashboard;
+    public override string Description => "Satın alma sürecinin anlık özeti; kartlara tıklayarak ilgili ekrana geçebilirsiniz.";
 
     private void BuildUi()
     {
-        AddButton("Yenile", Icons.Refresh, LoadDataAsync);
+        AddButton("Yenile", Icons.Refresh, LoadDataAsync, shortcut: Keys.F5);
         AddToolbarSeparator();
         AddButton("Yapay Zeka Yönetici Özeti", Icons.Ai,
             () => ShowAiResultAsync("Yapay Zeka Yönetici Özeti", (ai, ct) => ai.SummarizeDashboardAsync(ct)), showOverlay: false);
 
-        var tiles = new TableLayoutPanel { Dock = DockStyle.Top, Height = 104, ColumnCount = 6, RowCount = 1 };
+        var tiles = new TableLayoutPanel { Dock = DockStyle.Top, Height = 138, ColumnCount = 6, RowCount = 1 };
         for (var i = 0; i < 6; i++) tiles.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f / 6));
         tiles.Controls.AddRange(new Control[] { _pending, _openOrders, _monthSpend, _yearSpend, _overdue, _criticalStock });
 
@@ -144,17 +145,21 @@ public class DashboardModule : ModuleBase
         var dashboard = Get<DashboardService>();
 
         var summary = await dashboard.GetSummaryAsync();
+        var monthly = await dashboard.GetMonthlySpendAsync(6);
+        var previousMonth = monthly.Count >= 2 ? monthly[^2].Amount : 0m;
+
         _pending.SetValue(summary.PendingApprovals.ToString(), "Talepler ekranına git →",
-            summary.PendingApprovals > 0 ? Color.FromArgb(230, 120, 0) : null);
-        _openOrders.SetValue(summary.OpenOrders.ToString(), "Teslimat bekleyen siparişler");
-        _monthSpend.SetValue($"{summary.MonthSpend:N0} ₺", DateTime.Today.ToString("MMMM yyyy"));
+            summary.PendingApprovals > 0 ? StatusColors.Orange : null);
+        _openOrders.SetValue(summary.OpenOrders.ToString(), "Teslimat bekleyen siparişler →");
+        _monthSpend.SetValue($"{summary.MonthSpend:N0} ₺",
+            previousMonth > 0 ? $"Geçen ay {previousMonth:N0} ₺" : DateTime.Today.ToString("MMMM yyyy"));
         _yearSpend.SetValue($"{summary.YearSpend:N0} ₺", $"{DateTime.Today.Year} toplamı");
         _overdue.SetValue(summary.OverdueInvoiceCount.ToString(), $"{summary.OverdueAmount:N0} ₺ gecikmiş borç",
             summary.OverdueInvoiceCount > 0 ? Color.Firebrick : null);
         _criticalStock.SetValue(summary.CriticalStockCount.ToString(), "Minimum seviyenin altında",
             summary.CriticalStockCount > 0 ? Color.Purple : null);
 
-        _monthlyChart.DataSource = await dashboard.GetMonthlySpendAsync(6);
+        _monthlyChart.DataSource = monthly;
         _categoryChart.DataSource = await dashboard.GetSpendByCategoryAsync();
         _supplierChart.DataSource = await dashboard.GetTopSuppliersAsync(5);
         _budgetGrid.DataSource = await dashboard.GetDepartmentBudgetsAsync();

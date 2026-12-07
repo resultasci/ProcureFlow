@@ -27,10 +27,10 @@ public class PurchaseOrdersModule : ModuleBase
         _invoice = AddButton("Fatura Oluştur", Icons.Invoice, CreateInvoiceAsync);
         _cancel = AddButton("İptal Et", Icons.Cancel, CancelAsync);
         AddToolbarSeparator();
-        AddButton("Yenile", Icons.Refresh, LoadDataAsync);
+        AddButton("Yenile", Icons.Refresh, LoadDataAsync, shortcut: Keys.F5);
         AddButton("Excel'e Aktar", Icons.Excel, () => { _grid!.ExportToExcel(FindForm()!, "Siparisler"); return Task.CompletedTask; });
 
-        (_grid, _view) = GridSetup.CreateReadOnlyGrid();
+        (_grid, _view) = GridSetup.CreateReadOnlyGrid(emptyText: "Henüz sipariş yok. Siparişler, Teklif Karşılaştırma ekranında kabul edilen tekliflerden oluşur.");
         _view.Text(nameof(PurchaseOrder.DocumentNo), "Sipariş No", 110);
         _view.Date(nameof(PurchaseOrder.DocumentDate), "Tarih");
         _view.Text("Supplier.CompanyName", "Tedarikçi", 240);
@@ -51,7 +51,7 @@ public class PurchaseOrdersModule : ModuleBase
         };
         _view.FocusedRowObjectChanged += (_, _) => ShowDetails();
 
-        (_itemsGrid, _itemsView) = GridSetup.CreateReadOnlyGrid(showFindPanel: false);
+        (_itemsGrid, _itemsView) = GridSetup.CreateReadOnlyGrid(showFindPanel: false, emptyText: "Kalemlerini görmek için bir sipariş seçin.");
         _itemsView.Text("Product.Code", "Kod", 90);
         _itemsView.Text("Product.Name", "Ürün", 260);
         _itemsView.Number(nameof(PurchaseOrderItem.Quantity), "Sipariş");
@@ -71,6 +71,7 @@ public class PurchaseOrdersModule : ModuleBase
     }
 
     public override string Caption => "Siparişler";
+    public override string Description => "Tedarikçiye gönderilen siparişler, mal kabulü ve faturalama.";
     public override string IconKey => Icons.Order;
 
     private PurchaseOrderService Service => Get<PurchaseOrderService>();
@@ -112,7 +113,7 @@ public class PurchaseOrdersModule : ModuleBase
         if (form.ShowDialog(FindForm()) == DialogResult.OK)
         {
             await LoadDataAsync();
-            Messages.Info(FindForm(), "Mal kabulü kaydedildi, ürün stokları güncellendi.");
+            Messages.Toast(FindForm(), "Mal kabulü kaydedildi, ürün stokları güncellendi.");
         }
     }
 

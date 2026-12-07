@@ -21,14 +21,14 @@ public class InvoicesModule : ModuleBase
     {
         _pay = AddButton("Ödeme Gir", Icons.Payment, PayAsync);
         AddToolbarSeparator();
-        AddButton("Yenile", Icons.Refresh, LoadDataAsync);
+        AddButton("Yenile", Icons.Refresh, LoadDataAsync, shortcut: Keys.F5);
         AddButton("Excel'e Aktar", Icons.Excel, () => { _grid!.ExportToExcel(FindForm()!, "Faturalar"); return Task.CompletedTask; });
         _onlyUnpaid.Properties.AutoWidth = true;
         _onlyUnpaid.CheckedChanged += async (_, _) => await RunAsync(LoadDataAsync);
         AddToolbarSeparator();
         AddToolbarControl(_onlyUnpaid);
 
-        (_grid, _view) = GridSetup.CreateReadOnlyGrid();
+        (_grid, _view) = GridSetup.CreateReadOnlyGrid(emptyText: "Gösterilecek fatura yok. Faturalar, Siparişler ekranında teslim alınan siparişlerden oluşturulur.");
         _view.Text(nameof(Invoice.DocumentNo), "Fatura No", 110);
         _view.Date(nameof(Invoice.DocumentDate), "Tarih");
         _view.Text("Supplier.CompanyName", "Tedarikçi", 240);
@@ -51,7 +51,7 @@ public class InvoicesModule : ModuleBase
         };
         _view.FocusedRowObjectChanged += (_, _) => ShowDetails();
 
-        (_itemsGrid, _itemsView) = GridSetup.CreateReadOnlyGrid(showFindPanel: false);
+        (_itemsGrid, _itemsView) = GridSetup.CreateReadOnlyGrid(showFindPanel: false, emptyText: "Kalemlerini görmek için bir fatura seçin.");
         _itemsView.Text("Product.Code", "Kod", 90);
         _itemsView.Text("Product.Name", "Ürün", 260);
         _itemsView.Number(nameof(InvoiceItem.Quantity), "Miktar");
@@ -71,6 +71,7 @@ public class InvoicesModule : ModuleBase
     }
 
     public override string Caption => "Faturalar";
+    public override string Description => "Tedarikçi faturaları, ödemeler ve vade takibi.";
     public override string IconKey => Icons.Invoice;
 
     private Invoice? Selected => _view.Focused<Invoice>();

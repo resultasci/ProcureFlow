@@ -19,6 +19,7 @@ public class CategoriesModule : CrudModuleBase<Category, CategoryService>
     public CategoriesModule(IServiceProvider services) : base(services) { }
 
     public override string Caption => "Kategoriler";
+    public override string Description => "Ürün kategorileri; tedarikçiler bu kategorilerle eşleştirilir.";
     public override string IconKey => Icons.Category;
     protected override string EntityName => "kategori";
 
@@ -52,6 +53,7 @@ public class DepartmentsModule : CrudModuleBase<Department, DepartmentService>
     public DepartmentsModule(IServiceProvider services) : base(services) { }
 
     public override string Caption => "Departmanlar";
+    public override string Description => "Departmanlar ve yıllık satın alma bütçeleri.";
     public override string IconKey => Icons.Department;
     protected override string EntityName => "departman";
 
@@ -102,6 +104,7 @@ public class ProductsModule : CrudModuleBase<Product, ProductService>
     }
 
     public override string Caption => "Ürünler";
+    public override string Description => "Ürün kataloğu, stok miktarları ve minimum stok seviyeleri.";
     public override string IconKey => Icons.Product;
     protected override string EntityName => "ürün";
 
@@ -170,11 +173,30 @@ public class SuppliersModule : CrudModuleBase<Supplier, SupplierService>
 
         AddToolbarSeparator();
         AddButton("Yapay Zeka Risk Analizi", Icons.Ai, AnalyzeWithAiAsync, showOverlay: false);
+
+        // Kart ve liste görünümü arasında geçiş; seçili kayıt korunur.
+        _cards = SupplierCardView.Create(Grid);
+        _cards.ItemDoubleClick += async (_, _) => await RunAsync(EditAsync);
+        Grid.MainView = _cards;
+        _viewToggle = AddButton("Liste Görünümü", Icons.Category, ToggleViewAsync, showOverlay: false);
+    }
+
+    private readonly DevExpress.XtraGrid.Views.Tile.TileView _cards;
+    private readonly SimpleButton _viewToggle;
+
+    private Task ToggleViewAsync()
+    {
+        var selectedId = ActiveView.Focused<Supplier>()?.Id;
+        var toCards = Grid.MainView != _cards;
+        Grid.MainView = toCards ? _cards : View;
+        _viewToggle.Text = toCards ? "Liste Görünümü" : "Kart Görünümü";
+        if (selectedId is { } id) FocusRow(id);
+        return Task.CompletedTask;
     }
 
     private Task AnalyzeWithAiAsync()
     {
-        if (View.Focused<Supplier>() is not { } supplier)
+        if (ActiveView.Focused<Supplier>() is not { } supplier)
         {
             Messages.Warning(FindForm(), "Önce bir tedarikçi seçin.");
             return Task.CompletedTask;
@@ -184,6 +206,7 @@ public class SuppliersModule : CrudModuleBase<Supplier, SupplierService>
     }
 
     public override string Caption => "Tedarikçiler";
+    public override string Description => "Tedarikçi kartları, puanları ve tedarik ettikleri kategoriler.";
     public override string IconKey => Icons.Supplier;
     protected override string EntityName => "tedarikçi";
 
@@ -215,7 +238,7 @@ public class SuppliersModule : CrudModuleBase<Supplier, SupplierService>
         var categories = await Get<CategoryService>().GetAllAsync();
         var selected = isNew
             ? new HashSet<int>()
-            : (View.Focused<Supplier>()?.Categories.Select(c => c.Id).ToHashSet() ?? new HashSet<int>());
+            : (ActiveView.Focused<Supplier>()?.Categories.Select(c => c.Id).ToHashSet() ?? new HashSet<int>());
 
         SupplierEditForm? form = null;
         form = new SupplierEditForm(entity, isNew ? "Yeni Tedarikçi" : "Tedarikçi Düzenle", async e =>
@@ -274,6 +297,7 @@ public class EmployeesModule : CrudModuleBase<Employee, EmployeeService>
     public EmployeesModule(IServiceProvider services) : base(services) { }
 
     public override string Caption => "Personel";
+    public override string Description => "Kullanıcılar, rolleri ve bağlı oldukları departmanlar.";
     public override string IconKey => Icons.Employee;
     protected override string EntityName => "personel";
 

@@ -17,6 +17,7 @@ public class PurchaseRequestsModule : ModuleBase
     private readonly GridView _itemsView;
     private readonly LabelControl _detailInfo = new();
     private readonly LookUpEdit _statusFilter = new();
+    private readonly StepProgressBar _progress = new();
 
     private readonly SimpleButton _edit;
     private readonly SimpleButton _submit;
@@ -26,8 +27,8 @@ public class PurchaseRequestsModule : ModuleBase
 
     public PurchaseRequestsModule(IServiceProvider services) : base(services)
     {
-        AddButton("Yeni Talep", Icons.Add, () => NewRequestAsync());
-        _edit = AddButton("Düzenle", Icons.Edit, EditAsync);
+        AddButton("Yeni Talep", Icons.Add, () => NewRequestAsync(), shortcut: Keys.Control | Keys.N, primary: true);
+        _edit = AddButton("Düzenle", Icons.Edit, EditAsync, shortcut: Keys.F2);
         _submit = AddButton("Onaya Gönder", Icons.Send, SubmitAsync);
         AddToolbarSeparator();
         _approve = AddButton("Onayla", Icons.Approve, ApproveAsync);
@@ -36,7 +37,7 @@ public class PurchaseRequestsModule : ModuleBase
         AddToolbarSeparator();
         AddButton("Kritik Stoktan Talep", Icons.Warning, CreateFromCriticalStockAsync,
             "Stoğu minimum seviyenin altına düşen ürünler için otomatik talep taslağı hazırlar.");
-        AddButton("Yenile", Icons.Refresh, LoadDataAsync);
+        AddButton("Yenile", Icons.Refresh, LoadDataAsync, shortcut: Keys.F5);
         AddButton("Excel'e Aktar", Icons.Excel, () => { _grid!.ExportToExcel(FindForm()!, "Talepler"); return Task.CompletedTask; });
 
         var statuses = new List<EnumItem> { new(-1, "Tüm durumlar") };
@@ -53,7 +54,7 @@ public class PurchaseRequestsModule : ModuleBase
         AddToolbarSeparator();
         AddToolbarControl(_statusFilter);
 
-        (_grid, _view) = GridSetup.CreateReadOnlyGrid();
+        (_grid, _view) = GridSetup.CreateReadOnlyGrid(emptyText: "Bu filtreye uyan talep yok. \"Yeni Talep\" ile yeni bir talep oluşturabilirsiniz.");
         _view.Text(nameof(PurchaseRequest.RequestNo), "Talep No", 110);
         _view.Date(nameof(PurchaseRequest.RequestDate), "Tarih");
         _view.Text(nameof(PurchaseRequest.Title), "Başlık", 260);
@@ -67,7 +68,7 @@ public class PurchaseRequestsModule : ModuleBase
         _view.FocusedRowObjectChanged += (_, _) => ShowDetails();
         _view.DoubleClick += async (_, _) => await RunAsync(EditAsync);
 
-        (_itemsGrid, _itemsView) = GridSetup.CreateReadOnlyGrid(showFindPanel: false);
+        (_itemsGrid, _itemsView) = GridSetup.CreateReadOnlyGrid(showFindPanel: false, emptyText: "Kalemlerini görmek için listeden bir talep seçin.");
         _itemsView.Text("Product.Code", "Kod", 90);
         _itemsView.Text("Product.Name", "Ürün", 280);
         _itemsView.Number(nameof(PurchaseRequestItem.Quantity), "Miktar");
@@ -84,12 +85,14 @@ public class PurchaseRequestsModule : ModuleBase
         };
         split.Panel1.Controls.Add(_grid);
 
-        var detailGroup = new GroupControl { Dock = DockStyle.Fill, Text = "Talep Kalemleri" };
+        var detailGroup = new GroupControl { Dock = DockStyle.Fill, Text = "Talep Detayı" };
         _detailInfo.Dock = DockStyle.Top;
         _detailInfo.AutoSizeMode = LabelAutoSizeMode.Vertical;
         _detailInfo.Padding = new Padding(6);
+        BuildProgressBar();
         detailGroup.Controls.Add(_itemsGrid);
         detailGroup.Controls.Add(_detailInfo);
+        detailGroup.Controls.Add(_progress);
         split.Panel2.Controls.Add(detailGroup);
 
         Controls.Add(split);
@@ -97,6 +100,7 @@ public class PurchaseRequestsModule : ModuleBase
     }
 
     public override string Caption => "Satın Alma Talepleri";
+    public override string Description => "Departmanların satın alma talepleri ve onay süreci.";
     public override string IconKey => Icons.Request;
 
     private PurchaseRequestService Service => Get<PurchaseRequestService>();
@@ -119,9 +123,62 @@ public class PurchaseRequestsModule : ModuleBase
         ShowDetails();
     }
 
+    // --------------------------------------------------------------- süreç çubuğu
+
+    private static readonly string[] Steps = { "Taslak", "Onay", "Teklif", "Sipariş", "Tamamlandı" };
+
+    private void BuildProgressBar()
+    {
+        _progress.Dock = DockStyle.Top;
+        _progress.Height = 92;
+        _progress.Padding = new Padding(24, 8, 24, 4);
+        foreach (var step in Steps)
+            _progress.Items.Add(new StepProgressBarItem(step));
+    }
+
+    /// <summary>Talebin süreçte nerede olduğunu adım çubuğunda gösterir; ret ve iptal açıklamada belirtilir.</summary>
+    private void ShowProgress(PurchaseRequest? request)
+    {
+        _progress.Visible = request is not null;
+        if (request is null) return;
+
+        for (var i = 0; i < Steps.Length; i++)
+        {
+            _progress.Items[i].ContentBlock2.Caption = Steps[i];
+            _progress.Items[i].ContentBlock2.Description = string.Empty;
+        }
+        _progress.Items[0].ContentBlock2.Description = request.RequestDate.ToString("dd.MM.yyyy");
+
+        var approval = _progress.Items[1].ContentBlock2;
+        (int index, string? note) = request.Status switch
+        {
+            RequestStatus.Taslak => (0, null),
+            RequestStatus.OnayBekliyor => (1, "Onay bekleniyor"),
+            RequestStatus.Onaylandi => (1, "Onaylandı"),
+            RequestStatus.Reddedildi => (1, "Reddedildi"),
+            RequestStatus.TeklifAsamasinda => (2, null),
+            RequestStatus.SiparisVerildi => (3, null),
+            RequestStatus.Tamamlandi => (4, null),
+            RequestStatus.IptalEdildi => (0, null),
+            _ => (0, null)
+        };
+        if (note is not null)
+            approval.Description = request.ApprovedAt is { } at && request.Status != RequestStatus.OnayBekliyor
+                ? $"{note} · {at:dd.MM.yyyy}"
+                : note;
+        else if (request.ApprovedAt is { } approvedAt)
+            approval.Description = approvedAt.ToString("dd.MM.yyyy");
+
+        if (request.Status == RequestStatus.IptalEdildi)
+            _progress.Items[0].ContentBlock2.Description = "İptal edildi";
+
+        _progress.SelectedItemIndex = index;
+    }
+
     private void ShowDetails()
     {
         var request = Selected;
+        ShowProgress(request);
         _itemsGrid.DataSource = request?.Items.ToList();
         _detailInfo.Text = request switch
         {
@@ -175,6 +232,7 @@ public class PurchaseRequestsModule : ModuleBase
         if (Selected is not { } r) return;
         await Service.SubmitForApprovalAsync(r.Id);
         await LoadDataAsync();
+        Messages.Toast(FindForm(), $"{r.RequestNo} onaya gönderildi.");
     }
 
     private async Task ApproveAsync()
@@ -188,6 +246,7 @@ public class PurchaseRequestsModule : ModuleBase
 
         await Service.ApproveAsync(r.Id);
         await LoadDataAsync();
+        Messages.Toast(FindForm(), $"{r.RequestNo} onaylandı.");
     }
 
     private async Task RejectAsync()
@@ -198,6 +257,7 @@ public class PurchaseRequestsModule : ModuleBase
 
         await Service.RejectAsync(r.Id, reason);
         await LoadDataAsync();
+        Messages.Toast(FindForm(), $"{r.RequestNo} reddedildi.", "Talep reddedildi");
     }
 
     private async Task CancelAsync()
@@ -206,6 +266,7 @@ public class PurchaseRequestsModule : ModuleBase
         if (!Messages.Confirm(FindForm(), $"{r.RequestNo} numaralı talep iptal edilsin mi? Bu işlem geri alınamaz.")) return;
         await Service.CancelAsync(r.Id);
         await LoadDataAsync();
+        Messages.Toast(FindForm(), $"{r.RequestNo} iptal edildi.", "Talep iptal edildi");
     }
 
     private async Task CreateFromCriticalStockAsync()

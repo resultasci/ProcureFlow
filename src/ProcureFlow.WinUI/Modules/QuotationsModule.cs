@@ -35,12 +35,12 @@ public class QuotationsModule : ModuleBase
 
     public QuotationsModule(IServiceProvider services) : base(services)
     {
-        AddButton("Yeni Teklif Gir", Icons.Add, NewQuotationAsync);
+        AddButton("Yeni Teklif Gir", Icons.Add, NewQuotationAsync, shortcut: Keys.Control | Keys.N, primary: true);
         AddButton("Teklifi Kabul Et ve Sipariş Oluştur", Icons.Approve, AcceptAsync);
         AddButton("Teklifi Reddet", Icons.Reject, RejectAsync);
         AddButton("Yapay Zeka Yorumu", Icons.Ai, ExplainWithAiAsync, showOverlay: false);
         AddToolbarSeparator();
-        AddButton("Yenile", Icons.Refresh, LoadDataAsync);
+        AddButton("Yenile", Icons.Refresh, LoadDataAsync, shortcut: Keys.F5);
 
         _strategy.Properties.DataSource = _strategies;
         _strategy.Properties.ValueMember = nameof(StrategyOption.Name);
@@ -55,7 +55,7 @@ public class QuotationsModule : ModuleBase
         AddToolbarControl(new LabelControl { Text = "Değerlendirme yöntemi:", Padding = new Padding(0, 4, 0, 0) });
         AddToolbarControl(_strategy);
 
-        (_requestsGrid, _requestsView) = GridSetup.CreateReadOnlyGrid(showFindPanel: false);
+        (_requestsGrid, _requestsView) = GridSetup.CreateReadOnlyGrid(showFindPanel: false, emptyText: "Teklif bekleyen onaylı talep yok.");
         _requestsView.Text(nameof(PurchaseRequest.RequestNo), "Talep No", 100);
         _requestsView.Text(nameof(PurchaseRequest.Title), "Başlık", 200);
         _requestsView.Text("Department.Name", "Departman", 120);
@@ -63,7 +63,7 @@ public class QuotationsModule : ModuleBase
         _requestsView.ColorizeStatusColumn(nameof(PurchaseRequest.Status));
         _requestsView.FocusedRowObjectChanged += async (_, _) => await RunAsync(LoadComparisonAsync);
 
-        (_comparisonGrid, _comparisonView) = GridSetup.CreateReadOnlyGrid(showFindPanel: false);
+        (_comparisonGrid, _comparisonView) = GridSetup.CreateReadOnlyGrid(showFindPanel: false, emptyText: "Bu talep için henüz teklif girilmedi. \"Yeni Teklif Gir\" ile ekleyin.");
         ConfigureComparisonGrid();
 
         _summary.Dock = DockStyle.Top;
@@ -99,6 +99,7 @@ public class QuotationsModule : ModuleBase
     }
 
     public override string Caption => "Teklif Karşılaştırma";
+    public override string Description => "Tedarikçi tekliflerini puanlayın, en uygun teklifi tek tıkla siparişe dönüştürün.";
     public override string IconKey => Icons.Quotation;
 
     private PurchaseRequest? SelectedRequest => _requestsView.Focused<PurchaseRequest>();
