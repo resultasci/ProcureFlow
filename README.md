@@ -14,7 +14,7 @@ Bir işletmenin satın alma sürecini uçtan uca yönetmek:
 | Alan | Teknoloji |
 |---|---|
 | Dil / Platform | C# · .NET 9 · Windows Forms |
-| Arayüz | DevExpress WinForms 26.1 |
+| Arayüz | DevExpress WinForms 26.1 (Fluent tasarım, AccordionControl, StepProgressBar, TileView, AlertControl) |
 | Veritabanı | Microsoft SQL Server (Express / LocalDB) |
 | ORM | Entity Framework Core 9 (Code-First) |
 | Yapay Zeka | Google Gemini API |
@@ -183,15 +183,28 @@ dotnet test
 | *API anahtarı geçersiz* / *Model bulunamadı* | `Ai:ApiKey` değerini ve `Ai:Model` değerinin AI Studio'daki güncel model adlarından biri olduğunu kontrol edin. |
 | Beklenmeyen hata | Ayrıntılar `%LOCALAPPDATA%\ProcureFlow\logs` klasörüne yazılır. |
 
+## Arayüz
+
+- Windows 11 (Fluent) tasarımlı ana pencere, daraltılabilir sol menü ve sayfa başlıkları
+- Açık / koyu tema geçişi (seçim `%AppData%\ProcureFlow\ui.json` içinde saklanır)
+- Türkçe DevExpress arayüz metinleri (arama paneli, sütun menüleri, mesaj kutuları)
+- Durum rozetleri, boş liste mesajları, işlem sonrası bildirimler (toast)
+- Klavye kısayolları: Ctrl+N yeni, F2 düzenle, F5 yenile, Esc yapay zeka panelini kapat
+- Yapay zeka sonuçları ayrı pencere yerine sağdan açılan panelde
+
 ## Ekran Görüntüleri
 
 | | |
 |---|---|
 | ![Gösterge paneli](docs/screenshots/01-gosterge-paneli.png) | ![Satın alma talepleri](docs/screenshots/02-satin-alma-talepleri.png) |
-| **Gösterge paneli** — KPI kartları, aylık/kategori/tedarikçi harcamaları, bütçe kullanımı | **Satın alma talepleri** — durum renkleri, onay/ret, kalem detayı |
+| **Gösterge paneli** — KPI kartları, aylık/kategori/tedarikçi harcamaları, bütçe kullanımı | **Satın alma talepleri** — durum rozetleri, süreç adım göstergesi, onay/ret |
 | ![Teklif karşılaştırma](docs/screenshots/03-teklif-karsilastirma.png) | ![Yapay zeka teklif yorumu](docs/screenshots/08-yapay-zeka-teklif-yorumu.png) |
-| **Teklif karşılaştırma** — strateji seçimi, skor bileşenleri grafiği | **Yapay zeka teklif yorumu** — Gemini ile karar notu |
+| **Teklif karşılaştırma** — strateji seçimi, skor bileşenleri grafiği | **Yapay zeka teklif yorumu** — Gemini karar notu sağ panelde |
 | ![Siparişler](docs/screenshots/04-siparisler.png) | ![Faturalar](docs/screenshots/05-faturalar.png) |
 | **Siparişler** — mal kabul, faturalama | **Faturalar** — vade takibi, kısmi ödeme |
 | ![Tedarikçiler](docs/screenshots/06-tedarikciler.png) | ![Ürünler](docs/screenshots/07-urunler.png) |
-| **Tedarikçiler** — puan, kategori ilişkisi, yapay zeka risk analizi | **Ürünler** — kritik stok filtresi ve vurgusu |
+| **Tedarikçiler** — kart ve liste görünümü, puan, yapay zeka risk analizi | **Ürünler** — kritik stok filtresi ve vurgusu |
+| ![Giriş](docs/screenshots/00-giris.png) | ![Koyu tema](docs/screenshots/09-koyu-tema.png) |
+| **Giriş** — iki bölmeli giriş ekranı, parolayı göster/gizle | **Koyu tema** — başlık çubuğundan tek tıkla geçiş, tercih hatırlanır |
+| ![Satır içi doğrulama](docs/screenshots/10-dogrulama.png) | |
+| **Satır içi doğrulama** — hatalı alanlar işaretlenir, özet formun üstünde gösterilir | |
