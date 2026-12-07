@@ -33,6 +33,9 @@ public class DashboardModule : ModuleBase
     private void BuildUi()
     {
         AddButton("Yenile", Icons.Refresh, LoadDataAsync);
+        AddToolbarSeparator();
+        AddButton("Yapay Zeka Yönetici Özeti", Icons.Ai,
+            () => ShowAiResultAsync("Yapay Zeka Yönetici Özeti", (ai, ct) => ai.SummarizeDashboardAsync(ct)), showOverlay: false);
 
         var tiles = new TableLayoutPanel { Dock = DockStyle.Top, Height = 104, ColumnCount = 6, RowCount = 1 };
         for (var i = 0; i < 6; i++) tiles.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f / 6));

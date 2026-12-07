@@ -1,6 +1,7 @@
 using DevExpress.XtraEditors;
 using DevExpress.XtraSplashScreen;
 using Microsoft.Extensions.DependencyInjection;
+using ProcureFlow.Business.Ai;
 using ProcureFlow.Business.Common;
 
 namespace ProcureFlow.WinUI.Infrastructure;
@@ -58,7 +59,7 @@ public abstract class ModuleBase : XtraUserControl
         await RunAsync(LoadDataAsync);
     }
 
-    protected SimpleButton AddButton(string text, string iconKey, Func<Task> action, string? toolTip = null)
+    protected SimpleButton AddButton(string text, string iconKey, Func<Task> action, string? toolTip = null, bool showOverlay = true)
     {
         var button = new SimpleButton
         {
@@ -69,9 +70,24 @@ public abstract class ModuleBase : XtraUserControl
         };
         button.ImageOptions.SvgImage = Icons.Get(iconKey);
         button.ImageOptions.SvgImageSize = new Size(16, 16);
-        button.Click += async (_, _) => await RunAsync(action);
+        button.Click += async (_, _) => await RunAsync(action, showOverlay: showOverlay);
         _toolbar.Controls.Add(button);
         return button;
+    }
+
+    /// <summary>
+    /// Yapay zeka çıktısını ayrı pencerede üretip gösterir. Anahtar tanımlı değilse pencere açılmadan
+    /// kullanıcıya nasıl tanımlayacağı anlatılır.
+    /// </summary>
+    protected Task ShowAiResultAsync(string title, Func<AiAssistantService, CancellationToken, Task<string>> generate)
+    {
+        var assistant = Get<AiAssistantService>();
+        if (!assistant.IsConfigured)
+            throw new AiNotConfiguredException();
+
+        using var form = new AiResultForm(title, assistant.ProviderName, ct => generate(assistant, ct));
+        form.ShowDialog(FindForm());
+        return Task.CompletedTask;
     }
 
     protected void AddToolbarSeparator()
@@ -86,20 +102,20 @@ public abstract class ModuleBase : XtraUserControl
     /// <summary>
     /// İşlemi yükleme göstergesiyle çalıştırır; hataları kullanıcıya uygun mesajla gösterir.
     /// </summary>
-    protected async Task<bool> RunAsync(Func<Task> action, string? successMessage = null)
+    protected async Task<bool> RunAsync(Func<Task> action, string? successMessage = null, bool showOverlay = true)
     {
-        BeginBusy();
+        if (showOverlay) BeginBusy();
         try
         {
             await action();
-            EndBusy();
+            if (showOverlay) EndBusy();
             if (successMessage is not null)
                 Messages.Info(FindForm(), successMessage);
             return true;
         }
         catch (Exception ex)
         {
-            EndBusy();
+            if (showOverlay) EndBusy();
             Messages.ShowError(FindForm(), ex);
             return false;
         }

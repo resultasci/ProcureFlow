@@ -100,6 +100,9 @@ public class PurchaseRequestsModule : ModuleBase
     public override string IconKey => Icons.Request;
 
     private PurchaseRequestService Service => Get<PurchaseRequestService>();
+
+    private Task<ProcureFlow.Business.Ai.AiRequestDraft> AiDrafter(string need)
+        => Get<ProcureFlow.Business.Ai.AiAssistantService>().DraftRequestFromTextAsync(need);
     private PurchaseRequest? Selected => _view.Focused<PurchaseRequest>();
 
     public override async Task LoadDataAsync()
@@ -150,7 +153,7 @@ public class PurchaseRequestsModule : ModuleBase
         var products = await Get<ProductService>().GetAllAsync();
         var budget = await Get<BudgetService>().GetStatusAsync(user.DepartmentId);
 
-        using var form = new PurchaseRequestEditForm(Service, products, budget, suggestedItems: suggested);
+        using var form = new PurchaseRequestEditForm(Service, products, budget, suggestedItems: suggested, aiDrafter: AiDrafter);
         if (form.ShowDialog(FindForm()) == DialogResult.OK)
             await LoadDataAsync();
     }
@@ -162,7 +165,7 @@ public class PurchaseRequestsModule : ModuleBase
         var products = await Get<ProductService>().GetAllAsync();
         var budget = await Get<BudgetService>().GetStatusAsync(request.DepartmentId);
 
-        using var form = new PurchaseRequestEditForm(Service, products, budget, request);
+        using var form = new PurchaseRequestEditForm(Service, products, budget, request, aiDrafter: AiDrafter);
         form.ShowDialog(FindForm());
         await LoadDataAsync();
     }

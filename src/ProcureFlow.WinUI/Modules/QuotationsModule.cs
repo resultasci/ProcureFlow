@@ -38,6 +38,7 @@ public class QuotationsModule : ModuleBase
         AddButton("Yeni Teklif Gir", Icons.Add, NewQuotationAsync);
         AddButton("Teklifi Kabul Et ve Sipariş Oluştur", Icons.Approve, AcceptAsync);
         AddButton("Teklifi Reddet", Icons.Reject, RejectAsync);
+        AddButton("Yapay Zeka Yorumu", Icons.Ai, ExplainWithAiAsync, showOverlay: false);
         AddToolbarSeparator();
         AddButton("Yenile", Icons.Refresh, LoadDataAsync);
 
@@ -208,6 +209,19 @@ public class QuotationsModule : ModuleBase
             diagram.Rotated = true;
             diagram.AxisY.WholeRange.SetMinMaxValues(0, 100);
         }
+    }
+
+    private Task ExplainWithAiAsync()
+    {
+        if (SelectedRequest is not { } r || _comparisonView.DataRowCount == 0)
+        {
+            Messages.Warning(FindForm(), "Yorumlanacak teklif yok. Önce teklifleri girilmiş bir talep seçin.");
+            return Task.CompletedTask;
+        }
+
+        var strategy = Strategy;
+        return ShowAiResultAsync($"Yapay Zeka Teklif Yorumu - {r.RequestNo}",
+            (ai, ct) => ai.ExplainQuotationComparisonAsync(r.Id, strategy, ct));
     }
 
     private async Task NewQuotationAsync()

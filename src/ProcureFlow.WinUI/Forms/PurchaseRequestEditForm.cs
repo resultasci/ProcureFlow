@@ -5,6 +5,7 @@ using DevExpress.XtraEditors.Controls;
 using DevExpress.XtraEditors.Repository;
 using DevExpress.XtraGrid.Views.Grid;
 using DevExpress.XtraLayout;
+using ProcureFlow.Business.Ai;
 using ProcureFlow.Business.Services;
 using ProcureFlow.Entities.Catalog;
 using ProcureFlow.Entities.Requests;
@@ -28,6 +29,7 @@ public class PurchaseRequestEditForm : XtraForm
     private readonly PurchaseRequest? _existing;
     private readonly Dictionary<int, Product> _products;
     private readonly BudgetStatus _budget;
+    private readonly Func<string, Task<AiRequestDraft>>? _aiDrafter;
 
     private readonly TextEdit _title = new();
     private readonly DateEdit _neededBy = new();
@@ -43,12 +45,14 @@ public class PurchaseRequestEditForm : XtraForm
         IReadOnlyList<Product> products,
         BudgetStatus budget,
         PurchaseRequest? existing = null,
-        IEnumerable<PurchaseRequestItem>? suggestedItems = null)
+        IEnumerable<PurchaseRequestItem>? suggestedItems = null,
+        Func<string, Task<AiRequestDraft>>? aiDrafter = null)
     {
         _service = service;
         _existing = existing;
         _products = products.ToDictionary(p => p.Id);
         _budget = budget;
+        _aiDrafter = aiDrafter;
 
         BuildUi(products);
 
@@ -115,7 +119,8 @@ public class PurchaseRequestEditForm : XtraForm
         layout.EndUpdate();
         _ = neededItem;
 
-        var buttons = new PanelControl { Dock = DockStyle.Bottom, Height = 54, BorderStyle = BorderStyles.NoBorder };
+        // Genişlik baştan verilir; aksi halde sağa sabitlenen butonlar panel genişleyince pencere dışına kayar.
+        var buttons = new PanelControl { Dock = DockStyle.Bottom, Width = ClientSize.Width, Height = 54, BorderStyle = BorderStyles.NoBorder };
         var save = Button("Taslak Olarak Kaydet", Icons.Approve, 180);
         var saveAndSubmit = Button("Kaydet ve Onaya Gönder", Icons.Send, 200);
         var cancel = Button("Vazgeç", Icons.Cancel, 100);
@@ -128,12 +133,80 @@ public class PurchaseRequestEditForm : XtraForm
             b.Anchor = AnchorStyles.Top | AnchorStyles.Right;
             buttons.Controls.Add(b);
         }
+        if (_aiDrafter is not null)
+        {
+            var ai = Button("Yapay Zeka ile Doldur", Icons.Ai, 190);
+            ai.Location = new Point(12, 10);
+            ai.ToolTip = "İhtiyacınızı serbest metinle yazın; yapay zeka katalogdan uygun ürün ve miktarları önersin.";
+            ai.Click += async (_, _) => await FillWithAiAsync();
+            buttons.Controls.Add(ai);
+        }
         Controls.Add(buttons);
         layout.BringToFront();
         CancelButton = cancel;
 
         save.Click += async (_, _) => await SaveAsync(submit: false);
         saveAndSubmit.Click += async (_, _) => await SaveAsync(submit: true);
+    }
+
+    /// <summary>Serbest metinle anlatılan ihtiyaçtan yapay zeka ile kalem önerisi alır ve ızgaraya ekler.</summary>
+    private async Task FillWithAiAsync()
+    {
+        var editor = new MemoEdit { Height = 110 };
+        editor.Properties.MaxLength = 1000;
+        editor.Properties.NullValuePrompt = "Örn. Ocak ayında 4 yeni yazılımcı başlıyor; her birine dizüstü, ikinci monitör, klavye-fare seti gerekiyor.";
+        editor.Properties.ShowNullValuePromptWhenFocused = true;
+
+        var need = XtraInputBox.Show(new XtraInputBoxArgs
+        {
+            Owner = this,
+            Caption = "Yapay Zeka ile Talep Oluştur",
+            Prompt = "İhtiyacınızı kendi cümlelerinizle anlatın:",
+            DefaultResponse = string.Empty,
+            Editor = editor
+        }) as string;
+        if (string.IsNullOrWhiteSpace(need)) return;
+
+        var overlay = DevExpress.XtraSplashScreen.SplashScreenManager.ShowOverlayForm(this);
+        AiRequestDraft draft;
+        try
+        {
+            draft = await _aiDrafter!(need);
+        }
+        catch (Exception ex)
+        {
+            DevExpress.XtraSplashScreen.SplashScreenManager.CloseOverlayForm(overlay);
+            Messages.ShowError(this, ex);
+            return;
+        }
+        DevExpress.XtraSplashScreen.SplashScreenManager.CloseOverlayForm(overlay);
+
+        if (string.IsNullOrWhiteSpace(_title.Text))
+            _title.Text = draft.Title;
+        if (string.IsNullOrWhiteSpace(_description.Text))
+            _description.Text = need.Trim();
+
+        // Boş satırları temizle, aynı ürün varsa miktarı artır.
+        foreach (var empty in _items.Where(i => i.ProductId == 0).ToList())
+            _items.Remove(empty);
+        foreach (var item in draft.Items.Where(i => _products.ContainsKey(i.Product.Id)))
+        {
+            var existing = _items.FirstOrDefault(r => r.ProductId == item.Product.Id);
+            if (existing is not null)
+                existing.Quantity += item.Quantity;
+            else
+                _items.Add(new ItemRow { ProductId = item.Product.Id, Quantity = item.Quantity, Note = item.Reason });
+        }
+        _items.ResetBindings();
+
+        var message = draft.Items.Count == 0
+            ? "Yapay zeka katalogda bu ihtiyaca uygun ürün bulamadı."
+            : $"Yapay zeka {draft.Items.Count} kalem önerdi ve tabloya eklendi. Miktarları kontrol edip gerekirse düzeltin.";
+        if (draft.Note is not null)
+            message += "\n\nNot: " + draft.Note;
+        if (draft.UnknownCodes.Count > 0)
+            message += $"\n\nKatalogda bulunmayan {draft.UnknownCodes.Count} öneri güvenlik için atlandı.";
+        Messages.Info(this, message);
     }
 
     private static SimpleButton Button(string text, string icon, int width)

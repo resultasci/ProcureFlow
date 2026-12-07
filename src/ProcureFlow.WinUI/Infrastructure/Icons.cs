@@ -28,6 +28,7 @@ public static class Icons
     public const string Reject = "svgimages/icon%20builder/actions_deletecircled.svg";
     public const string Send = "svgimages/icon%20builder/actions_send.svg";
     public const string Cancel = "svgimages/outlook%20inspired/cancel.svg";
+    public const string Copy = "svgimages/edit/copy.svg";
     public const string Excel = "svgimages/export/exporttoxlsx.svg";
     public const string Receive = "svgimages/outlook%20inspired/shipmentreceived.svg";
     public const string Payment = "svgimages/outlook%20inspired/paymentpaid.svg";

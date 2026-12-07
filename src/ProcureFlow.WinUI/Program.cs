@@ -96,8 +96,17 @@ internal static class Program
 
         var services = new ServiceCollection();
         services.AddSingleton(configuration);
-        services.AddProcureFlow(connectionString);
+        services.AddProcureFlow(connectionString, ReadAiOptions(configuration));
         return services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true });
+    }
+
+    private static ProcureFlow.Business.Ai.AiOptions ReadAiOptions(IConfiguration configuration)
+    {
+        var options = new ProcureFlow.Business.Ai.AiOptions { ApiKey = configuration["Ai:ApiKey"] };
+        if (configuration["Ai:Model"] is { Length: > 0 } model) options.Model = model;
+        if (configuration["Ai:Endpoint"] is { Length: > 0 } endpoint) options.Endpoint = endpoint;
+        if (int.TryParse(configuration["Ai:TimeoutSeconds"], out var timeout)) options.TimeoutSeconds = timeout;
+        return options;
     }
 
     private static bool InitializeDatabase(IServiceProvider services, IConfiguration configuration)

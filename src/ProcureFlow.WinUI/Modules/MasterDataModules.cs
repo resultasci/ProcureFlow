@@ -167,6 +167,20 @@ public class SuppliersModule : CrudModuleBase<Supplier, SupplierService>
             if (e.RowHandle >= 0 && View.GetRow(e.RowHandle) is Supplier { IsActive: false })
                 e.Appearance.ForeColor = Color.Gray;
         };
+
+        AddToolbarSeparator();
+        AddButton("Yapay Zeka Risk Analizi", Icons.Ai, AnalyzeWithAiAsync, showOverlay: false);
+    }
+
+    private Task AnalyzeWithAiAsync()
+    {
+        if (View.Focused<Supplier>() is not { } supplier)
+        {
+            Messages.Warning(FindForm(), "Önce bir tedarikçi seçin.");
+            return Task.CompletedTask;
+        }
+        return ShowAiResultAsync($"Yapay Zeka Tedarikçi Analizi - {supplier.CompanyName}",
+            (ai, ct) => ai.AnalyzeSupplierAsync(supplier.Id, ct));
     }
 
     public override string Caption => "Tedarikçiler";

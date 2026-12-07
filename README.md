@@ -66,7 +66,7 @@ erDiagram
 | Soyut sınıf | `BaseEntity`, `Person`, `LineItem`, `CommercialDocument<TItem>` |
 | Kalıtım | `Employee : Person`, `Quotation / PurchaseOrder / Invoice : CommercialDocument<TItem>` |
 | Çok biçimlilik | `DocumentPrefix`, `DocumentTypeName` (abstract), `DiscountRate` (virtual) |
-| Arayüz | `IAuditable`, `ISoftDeletable`, `IRepository<T>` |
+| Arayüz | `IAuditable`, `ISoftDeletable`, `IRepository<T>`, `IValidator<T>`, `IQuotationScoringStrategy`, `IAiTextGenerator` |
 | Generic yapılar | `CommercialDocument<TItem>`, `Repository<T>`, `CommercialDocumentConfiguration<TDoc, TItem>` |
 | Kapsülleme | `Supplier.Rating` (0–5 doğrulaması), `Person.Email` (normalize) |
 
@@ -80,6 +80,23 @@ erDiagram
 - **Mal kabul:** Kısmi teslimat desteklenir; teslim alınan miktarlar ürün stoğuna eklenir, fazla teslimat engellenir.
 - **Fatura ve ödeme:** Yalnızca teslim alınan miktarlar faturalanır; kısmi ödeme, vade takibi ve gecikmiş fatura listesi vardır.
 - **Güvenlik:** Parolalar PBKDF2-SHA256 ile tuzlanarak özetlenir, düz metin saklanmaz.
+
+## Yapay Zeka Özellikleri (Google Gemini)
+
+| Ekran | Özellik |
+|---|---|
+| Teklif Karşılaştırma | **Yapay Zeka Yorumu:** Puanlama sonucunu yorumlar; önerilen teklifin gerekçesini, riskleri ve pazarlık önerisini yazar. |
+| Satın Alma Talebi | **Yapay Zeka ile Doldur:** Serbest metinle anlatılan ihtiyaçtan (ör. *"4 yeni yazılımcı için dizüstü ve monitör"*) katalogdaki ürünlerle talep kalemleri üretir. |
+| Tedarikçiler | **Risk Analizi:** Teklif kazanma oranı, rakiplere göre fiyat farkı, geciken siparişler ve fatura geçmişine göre risk değerlendirmesi yapar. |
+| Gösterge Paneli | **Yönetici Özeti:** Harcama eğilimi, bütçe kullanımı ve kritik stoklardan yönetime kısa durum raporu çıkarır. |
+
+Tasarım ilkeleri:
+
+- **Sağlayıcıdan bağımsız:** İş katmanı yalnızca `IAiTextGenerator` arayüzünü bilir; `GeminiTextGenerator` bu arayüzün bir uygulamasıdır. Testlerde sahte sağlayıcı kullanılır.
+- **Uydurmaya karşı doğrulama:** Talep önerileri JSON olarak alınır; katalogda bulunmayan ürün kodları ayıklanır.
+- **Veri gizliliği:** Modele personel adı, kullanıcı adı, e-posta veya telefon gönderilmez; yalnızca işle ilgili özet veriler gönderilir.
+- **Anahtar güvenliği:** API anahtarı repoda yer almaz (bkz. Kurulum); istekte URL yerine HTTP başlığında gönderilir.
+- **Karar desteği:** Çıktılar öneri niteliğindedir; onay, kabul ve ret kararları her zaman kullanıcıdadır.
 
 ## Demo Kullanıcıları
 
@@ -96,7 +113,7 @@ erDiagram
 
 ## Testler
 
-42 birim/entegrasyon testi: belge hesaplamaları, doğrulama kuralları, parola özeti, numaralandırma, onay akışı, bütçe kontrolü ve uçtan uca satın alma süreci.
+56 birim/entegrasyon testi: belge hesaplamaları, doğrulama kuralları, parola özeti, numaralandırma, onay akışı, bütçe kontrolü, uçtan uca satın alma süreci ve yapay zeka katmanı (sahte HTTP yanıtlarıyla, gerçek API çağrılmadan).
 
 ```powershell
 dotnet test
