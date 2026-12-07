@@ -34,7 +34,7 @@ tests/
 
 ## Veritabanı Tasarımı
 
-EF Core Code-First ile oluşturulur; 14 tablo, 22 yabancı anahtar ilişkisi. Silinen kayıtlar fiziksel olarak silinmez (soft delete).
+EF Core Code-First ile oluşturulur; 17 tablo, 25 yabancı anahtar ilişkisi. Silinen kayıtlar fiziksel olarak silinmez (soft delete).
 
 ```mermaid
 erDiagram
@@ -56,6 +56,9 @@ erDiagram
     Products ||--o{ QuotationItems : ""
     Products ||--o{ PurchaseOrderItems : ""
     Products ||--o{ InvoiceItems : ""
+    PurchaseRequests ||--o{ RequestApprovals : "imzalar"
+    Employees ||--o{ RequestApprovals : "onaylar"
+    Employees ||--o{ Attachments : "yükler"
 ```
 
 ## Tasarım İlkeleri
