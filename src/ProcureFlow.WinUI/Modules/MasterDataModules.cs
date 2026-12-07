@@ -3,12 +3,14 @@ using DevExpress.XtraEditors.Controls;
 using DevExpress.XtraEditors.Repository;
 using DevExpress.XtraGrid.Views.Grid;
 using Microsoft.Extensions.DependencyInjection;
+using ProcureFlow.Business.Import;
 using ProcureFlow.Business.Services;
 using ProcureFlow.Entities.Catalog;
 using ProcureFlow.Entities.Enums;
 using ProcureFlow.Entities.Organization;
 using ProcureFlow.Entities.Suppliers;
 using ProcureFlow.WinUI.Infrastructure;
+using ProcureFlow.WinUI.Forms;
 
 namespace ProcureFlow.WinUI.Modules;
 
@@ -94,6 +96,9 @@ public class ProductsModule : CrudModuleBase<Product, ProductService>
         _onlyCritical.CheckedChanged += async (_, _) => await RunAsync(LoadDataAsync);
         AddToolbarSeparator();
         AddToolbarControl(_onlyCritical);
+        if (Get<CatalogImportService>().CanImport)
+            AddButton("Excel'den Al", Icons.Import, ImportAsync,
+                "Ürünleri Excel veya CSV dosyasından toplu ekler ya da günceller (önce önizleme gösterilir).", showOverlay: false);
 
         // Kritik stoktaki ürünleri kırmızı göster.
         View.RowStyle += (_, e) =>
@@ -124,6 +129,17 @@ public class ProductsModule : CrudModuleBase<Product, ProductService>
     }
 
     protected override Product CreateNew() => new() { Unit = UnitType.Adet };
+
+    private async Task ImportAsync()
+    {
+        var import = Get<CatalogImportService>();
+        using var form = new ImportForm("Ürünleri Excel'den İçe Aktar", "Ürünler", "Kod", CatalogImportService.ProductColumns,
+            import.ImportProductsAsync,
+            async () => (await Get<CategoryService>().GetAllAsync()).Select(c => c.Name));
+        if (form.ShowDialog(FindForm()) != DialogResult.OK || form.Result is not { } result) return;
+        await LoadDataAsync();
+        Messages.Toast(FindForm(), $"{result.Added} ürün eklendi, {result.Updated} ürün güncellendi.");
+    }
 
     protected override async Task<EntityEditForm<Product>> CreateEditorAsync(Product entity, bool isNew)
     {
@@ -173,6 +189,9 @@ public class SuppliersModule : CrudModuleBase<Supplier, SupplierService>
 
         AddToolbarSeparator();
         AddButton("Yapay Zeka Risk Analizi", Icons.Ai, AnalyzeWithAiAsync, showOverlay: false);
+        if (Get<CatalogImportService>().CanImport)
+            AddButton("Excel'den Al", Icons.Import, ImportAsync,
+                "Tedarikçileri Excel veya CSV dosyasından toplu ekler ya da günceller (önce önizleme gösterilir).", showOverlay: false);
 
         // Kart ve liste görünümü arasında geçiş; seçili kayıt korunur.
         _cards = SupplierCardView.Create(Grid);
@@ -183,6 +202,17 @@ public class SuppliersModule : CrudModuleBase<Supplier, SupplierService>
 
     private readonly DevExpress.XtraGrid.Views.Tile.TileView _cards;
     private readonly SimpleButton _viewToggle;
+
+    private async Task ImportAsync()
+    {
+        var import = Get<CatalogImportService>();
+        using var form = new ImportForm("Tedarikçileri Excel'den İçe Aktar", "Tedarikçiler", "Vergi No", CatalogImportService.SupplierColumns,
+            import.ImportSuppliersAsync,
+            async () => (await Get<CategoryService>().GetAllAsync()).Select(c => c.Name));
+        if (form.ShowDialog(FindForm()) != DialogResult.OK || form.Result is not { } result) return;
+        await LoadDataAsync();
+        Messages.Toast(FindForm(), $"{result.Added} tedarikçi eklendi, {result.Updated} tedarikçi güncellendi.");
+    }
 
     private Task ToggleViewAsync()
     {
