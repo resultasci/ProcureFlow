@@ -84,13 +84,13 @@ public class QuotationsModule : ModuleBase
 
         var comparisonGroup = new GroupControl { Text = "Teklif Karşılaştırma", Dock = DockStyle.Fill };
         comparisonGroup.Controls.Add(_comparisonGrid);
-        comparisonGroup.Controls.Add(_summary);
+        comparisonGroup.Controls.Add(_summary.WithMargin(new Padding(10, 8, 10, 6)));
 
-        var rightSplit = new SplitContainerControl { Dock = DockStyle.Fill, Horizontal = false, SplitterPosition = 330 };
+        var rightSplit = new SplitContainerControl { Dock = DockStyle.Fill, Horizontal = false }.UseRatio(0.42);
         rightSplit.Panel1.Controls.Add(comparisonGroup);
         rightSplit.Panel2.Controls.Add(_chart);
 
-        var mainSplit = new SplitContainerControl { Dock = DockStyle.Fill, SplitterPosition = 520 };
+        var mainSplit = new SplitContainerControl { Dock = DockStyle.Fill }.UseRatio(0.3);
         mainSplit.Panel1.Controls.Add(left);
         mainSplit.Panel2.Controls.Add(rightSplit);
 
@@ -134,7 +134,7 @@ public class QuotationsModule : ModuleBase
             if (c.IsRecommended)
             {
                 e.Appearance.FontStyleDelta = FontStyle.Bold;
-                e.Appearance.ForeColor = Color.FromArgb(46, 125, 50);
+                e.Appearance.ForeColor = StatusColors.Green;
             }
         };
     }

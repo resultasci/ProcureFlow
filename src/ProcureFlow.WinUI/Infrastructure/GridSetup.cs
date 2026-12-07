@@ -65,7 +65,7 @@ public static class GridSetup
                 using var font = new Font(e.Appearance.GetFont().FontFamily, 11f);
                 using var format = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
                 var area = new Rectangle(e.Bounds.X + 20, e.Bounds.Y, e.Bounds.Width - 40, Math.Min(e.Bounds.Height, 160));
-                e.Cache.DrawString(message, font, e.Cache.GetSolidBrush(Color.Gray), area, format);
+                e.Cache.DrawString(message, font, e.Cache.GetSolidBrush(StatusColors.Muted), area, format);
                 e.Handled = true;
             };
         }

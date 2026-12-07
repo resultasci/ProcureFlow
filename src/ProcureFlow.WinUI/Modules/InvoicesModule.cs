@@ -45,8 +45,8 @@ public class InvoicesModule : ModuleBase
         {
             if (e.RowHandle >= 0 && _view.GetRow(e.RowHandle) is Invoice i && i.IsOverdue(DateTime.Today))
             {
-                e.Appearance.BackColor = Color.FromArgb(40, 229, 57, 53);
-                e.Appearance.ForeColor = Color.Firebrick;
+                e.Appearance.BackColor = Color.FromArgb(StatusColors.IsDark ? 50 : 30, StatusColors.Red);
+                e.Appearance.ForeColor = StatusColors.Red;
             }
         };
         _view.FocusedRowObjectChanged += (_, _) => ShowDetails();
@@ -61,7 +61,7 @@ public class InvoicesModule : ModuleBase
         _itemsView.Money(nameof(InvoiceItem.VatAmount), "KDV", sum: true);
         _itemsView.Money(nameof(InvoiceItem.LineTotal), "Toplam", sum: true);
 
-        var split = new SplitContainerControl { Dock = DockStyle.Fill, Horizontal = false, SplitterPosition = 420 };
+        var split = new SplitContainerControl { Dock = DockStyle.Fill, Horizontal = false }.UseRatio(0.6);
         split.Panel1.Controls.Add(_grid);
         var detail = new GroupControl { Text = "Fatura Kalemleri", Dock = DockStyle.Fill };
         detail.Controls.Add(_itemsGrid);

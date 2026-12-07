@@ -285,7 +285,7 @@ public class PurchaseRequestEditForm : XtraForm
         _budgetLabel.Text =
             $"Departman yıllık bütçesi: {_budget.AnnualBudget:N2} ₺  •  Onaylı taleplere ayrılan: {_budget.Committed:N2} ₺  •  " +
             $"Kalan: {_budget.Remaining:N2} ₺" + (remainingAfter < 0 ? "   ⚠ Bu talep kalan bütçeyi aşıyor!" : string.Empty);
-        _budgetLabel.Appearance.ForeColor = remainingAfter < 0 ? Color.Firebrick : Color.Gray;
+        _budgetLabel.Appearance.ForeColor = remainingAfter < 0 ? StatusColors.Red : StatusColors.Muted; // her hesaplamada yenilenir
     }
 
     private async Task SaveAsync(bool submit)

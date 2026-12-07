@@ -7,12 +7,19 @@ namespace ProcureFlow.WinUI.Infrastructure;
 /// <summary>Durum sütunlarını renkli rozetlerle göstererek listeyi bir bakışta okunur kılar.</summary>
 public static class StatusColors
 {
-    public static readonly Color Orange = Color.FromArgb(230, 126, 0);
-    public static readonly Color Blue = Color.FromArgb(30, 120, 215);
-    public static readonly Color Green = Color.FromArgb(36, 145, 72);
-    public static readonly Color Red = Color.FromArgb(210, 50, 50);
-    public static readonly Color Gray = Color.FromArgb(120, 128, 140);
-    public static readonly Color Purple = Color.FromArgb(130, 60, 200);
+    // Koyu temada aynı tonlar zeminde kaybolduğu için her renk temaya göre açık ya da koyu tondan seçilir.
+    public static bool IsDark => DevExpress.Utils.Frames.FrameHelper.IsDarkSkin(DevExpress.LookAndFeel.UserLookAndFeel.Default);
+
+    public static Color Orange => IsDark ? Color.FromArgb(255, 170, 60) : Color.FromArgb(214, 110, 0);
+    public static Color Blue => IsDark ? Color.FromArgb(110, 175, 255) : Color.FromArgb(30, 120, 215);
+    public static Color Green => IsDark ? Color.FromArgb(110, 205, 125) : Color.FromArgb(36, 140, 70);
+    public static Color Red => IsDark ? Color.FromArgb(255, 115, 115) : Color.FromArgb(200, 45, 45);
+    public static Color Gray => IsDark ? Color.FromArgb(165, 172, 184) : Color.FromArgb(110, 118, 130);
+    public static Color Purple => IsDark ? Color.FromArgb(195, 150, 255) : Color.FromArgb(125, 55, 195);
+    public static Color Teal => IsDark ? Color.FromArgb(80, 200, 185) : Color.FromArgb(0, 140, 125);
+
+    /// <summary>İkincil metinler (açıklama, tarih) için her iki temada da okunur gri.</summary>
+    public static Color Muted => IsDark ? Color.FromArgb(160, 160, 160) : Color.FromArgb(110, 110, 110);
 
     public static Color? For(Enum status) => status switch
     {
@@ -68,7 +75,7 @@ public static class StatusColors
             var oldMode = graphics.SmoothingMode;
             graphics.SmoothingMode = SmoothingMode.AntiAlias;
             using (var path = RoundedRectangle(pill, height / 2))
-            using (var fill = new SolidBrush(Color.FromArgb(40, color)))
+            using (var fill = new SolidBrush(Color.FromArgb(IsDark ? 55 : 36, color)))
                 graphics.FillPath(fill, path);
             graphics.SmoothingMode = oldMode;
 
@@ -82,6 +89,32 @@ public static class StatusColors
             e.Cache.DrawString(text, font, e.Cache.GetSolidBrush(color), pill, format);
             e.Handled = true;
         };
+    }
+
+    // ------------------------------------------------------------- tema değişiminde yeniden renklendirme
+
+    private static readonly List<(WeakReference<DevExpress.Utils.AppearanceObject> Target, Func<Color> Color)> Bindings = new();
+
+    static StatusColors() => DevExpress.LookAndFeel.UserLookAndFeel.Default.StyleChanged += (_, _) => Reapply();
+
+    /// <summary>
+    /// Yazı rengini temaya bağlar: açık/koyu tema değiştiğinde renk yeniden hesaplanır.
+    /// Görünüm nesnesi zayıf referansla tutulur, kapanan ekranlar bellekte kalmaz.
+    /// </summary>
+    public static void BindForeColor(this DevExpress.Utils.AppearanceObject appearance, Func<Color> color)
+    {
+        appearance.ForeColor = color();
+        lock (Bindings) Bindings.Add((new WeakReference<DevExpress.Utils.AppearanceObject>(appearance), color));
+    }
+
+    private static void Reapply()
+    {
+        lock (Bindings)
+        {
+            Bindings.RemoveAll(b => !b.Target.TryGetTarget(out _));
+            foreach (var (target, color) in Bindings)
+                if (target.TryGetTarget(out var appearance)) appearance.ForeColor = color();
+        }
     }
 
     internal static GraphicsPath RoundedRectangle(Rectangle bounds, int radius)

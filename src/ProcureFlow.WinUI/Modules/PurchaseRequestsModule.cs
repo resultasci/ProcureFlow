@@ -80,18 +80,16 @@ public class PurchaseRequestsModule : ModuleBase
         var split = new SplitContainerControl
         {
             Dock = DockStyle.Fill,
-            Horizontal = false,
-            SplitterPosition = 420
-        };
+            Horizontal = false
+        }.UseRatio(0.55);
         split.Panel1.Controls.Add(_grid);
 
         var detailGroup = new GroupControl { Dock = DockStyle.Fill, Text = "Talep Detayı" };
         _detailInfo.Dock = DockStyle.Top;
         _detailInfo.AutoSizeMode = LabelAutoSizeMode.Vertical;
-        _detailInfo.Padding = new Padding(6);
         BuildProgressBar();
         detailGroup.Controls.Add(_itemsGrid);
-        detailGroup.Controls.Add(_detailInfo);
+        detailGroup.Controls.Add(_detailInfo.WithMargin(new Padding(10, 2, 10, 4)));
         detailGroup.Controls.Add(_progress);
         split.Panel2.Controls.Add(detailGroup);
 
@@ -187,7 +185,7 @@ public class PurchaseRequestsModule : ModuleBase
             { Description: { Length: > 0 } d } => $"Açıklama: {d}",
             _ => string.Empty
         };
-        _detailInfo.Appearance.ForeColor = request?.Status == RequestStatus.Reddedildi ? Color.Firebrick : Color.Empty;
+        _detailInfo.Appearance.ForeColor = request?.Status == RequestStatus.Reddedildi ? StatusColors.Red : Color.Empty;
         UpdateButtons(request);
     }
 

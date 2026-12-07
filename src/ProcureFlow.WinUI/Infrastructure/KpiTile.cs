@@ -13,9 +13,10 @@ public sealed class KpiTile : PanelControl
     private readonly LabelControl _value = new();
     private readonly LabelControl _hint = new();
     private readonly PictureEdit _icon = new();
-    private readonly Color _accent;
+    private readonly Func<Color> _accent;
+    private Func<Color>? _valueColor;
 
-    public KpiTile(string title, Color accent, string iconKey)
+    public KpiTile(string title, Func<Color> accent, string iconKey)
     {
         _accent = accent;
         Dock = DockStyle.Fill;
@@ -37,7 +38,7 @@ public sealed class KpiTile : PanelControl
 
         _title.Text = title.ToUpper(new System.Globalization.CultureInfo("tr-TR"));
         _title.Dock = DockStyle.Top;
-        _title.Appearance.ForeColor = Color.Gray;
+        _title.Appearance.BindForeColor(() => StatusColors.Muted);
         _title.Appearance.Font = new Font("Segoe UI Semibold", 8.25f);
 
         _value.Dock = DockStyle.Top;
@@ -48,7 +49,10 @@ public sealed class KpiTile : PanelControl
         _hint.Dock = DockStyle.Top;
         _hint.AllowHtmlString = true;
         _hint.AutoSizeMode = LabelAutoSizeMode.Vertical;
-        _hint.Appearance.ForeColor = Color.Gray;
+        _hint.Appearance.BindForeColor(() => StatusColors.Muted);
+
+        // Tema değişince vurgu rengi yeniden hesaplanır.
+        DevExpress.LookAndFeel.UserLookAndFeel.Default.StyleChanged += OnThemeChanged;
 
         Controls.Add(_hint);
         Controls.Add(_value);
@@ -78,20 +82,33 @@ public sealed class KpiTile : PanelControl
     {
         base.OnPaint(e);
         // Sol kenarda renkli şerit; tıklanabilir kartta fare üzerindeyken çerçeve de vurgulanır.
-        using var accent = new SolidBrush(_accent);
+        using var accent = new SolidBrush(_accent());
         e.Graphics.FillRectangle(accent, 0, 0, 4, Height);
         if (_hover)
         {
-            using var pen = new Pen(_accent, 2);
+            using var pen = new Pen(_accent(), 2);
             e.Graphics.DrawRectangle(pen, 1, 1, Width - 3, Height - 3);
         }
     }
 
-    public void SetValue(string value, string hint = "", Color? valueColor = null)
+    private void OnThemeChanged(object? sender, EventArgs e)
+    {
+        _value.Appearance.ForeColor = _valueColor?.Invoke() ?? Color.Empty;
+        Invalidate();
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing) DevExpress.LookAndFeel.UserLookAndFeel.Default.StyleChanged -= OnThemeChanged;
+        base.Dispose(disposing);
+    }
+
+    public void SetValue(string value, string hint = "", Func<Color>? valueColor = null)
     {
         _value.Text = value;
         _hint.Text = hint;
-        _value.Appearance.ForeColor = valueColor ?? Color.Empty;
+        _valueColor = valueColor;
+        _value.Appearance.ForeColor = valueColor?.Invoke() ?? Color.Empty;
         Cursor = Clicked is null ? Cursors.Default : Cursors.Hand;
     }
 }

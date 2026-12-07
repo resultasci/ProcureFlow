@@ -195,7 +195,7 @@ public class MainForm : FluentDesignForm
 
         _pageDescription.Dock = DockStyle.Top;
         _pageDescription.AutoSizeMode = LabelAutoSizeMode.Vertical;
-        _pageDescription.Appearance.ForeColor = Color.Gray;
+        _pageDescription.Appearance.BindForeColor(() => StatusColors.Muted);
 
         var date = new LabelControl
         {
@@ -203,7 +203,7 @@ public class MainForm : FluentDesignForm
             AutoSizeMode = LabelAutoSizeMode.Horizontal,
             Text = DateTime.Today.ToString("dd MMMM yyyy, dddd")
         };
-        date.Appearance.ForeColor = Color.Gray;
+        date.Appearance.BindForeColor(() => StatusColors.Muted);
 
         header.Controls.Add(_pageDescription);
         header.Controls.Add(_pageTitle);

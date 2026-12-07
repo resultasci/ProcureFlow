@@ -41,7 +41,7 @@ public abstract class EntityEditForm<T> : XtraForm where T : BaseEntity
             Padding = new Padding(14, 10, 14, 4),
             Visible = false
         };
-        _errorSummary.Appearance.ForeColor = StatusColors.Red;
+        _errorSummary.Appearance.BindForeColor(() => StatusColors.Red);
         _errorSummary.Appearance.TextOptions.WordWrap = DevExpress.Utils.WordWrap.Wrap;
         Controls.Add(_errorSummary);
         _errors = new DevExpress.XtraEditors.DXErrorProvider.DXErrorProvider(this);

@@ -99,7 +99,7 @@ public class ProductsModule : CrudModuleBase<Product, ProductService>
         View.RowStyle += (_, e) =>
         {
             if (e.RowHandle >= 0 && View.GetRow(e.RowHandle) is Product { IsBelowMinimumStock: true })
-                e.Appearance.ForeColor = Color.Firebrick;
+                e.Appearance.ForeColor = StatusColors.Red;
         };
     }
 
@@ -168,7 +168,7 @@ public class SuppliersModule : CrudModuleBase<Supplier, SupplierService>
         View.RowStyle += (_, e) =>
         {
             if (e.RowHandle >= 0 && View.GetRow(e.RowHandle) is Supplier { IsActive: false })
-                e.Appearance.ForeColor = Color.Gray;
+                e.Appearance.ForeColor = StatusColors.Muted;
         };
 
         AddToolbarSeparator();
@@ -256,7 +256,7 @@ public class SuppliersModule : CrudModuleBase<Supplier, SupplierService>
         private readonly CheckedComboBoxEdit _categoryEdit = new();
 
         public SupplierEditForm(Supplier e, string title, Func<Supplier, Task> save, List<Category> categories, HashSet<int> selected)
-            : base(e, title, save, 560, 500)
+            : base(e, title, save, 580, 620)
         {
             _categories = categories;
             _selected = selected;
@@ -334,7 +334,7 @@ public class EmployeesModule : CrudModuleBase<Employee, EmployeeService>
         private readonly TextEdit _password = new();
 
         public EmployeeEditForm(Employee e, string title, Func<Employee, Task> save, List<Department> departments, bool isNew)
-            : base(e, title, save, 500, isNew ? 420 : 380)
+            : base(e, title, save, 520, isNew ? 470 : 420)
         {
             _departments = departments;
             _isNew = isNew;

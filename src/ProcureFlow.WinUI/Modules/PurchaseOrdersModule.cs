@@ -47,7 +47,7 @@ public class PurchaseOrdersModule : ModuleBase
         {
             if (e.Column.FieldName != nameof(PurchaseOrder.ExpectedDeliveryDate) || _view.GetRow(e.RowHandle) is not PurchaseOrder o) return;
             if (o.Status is OrderStatus.TedarikciyeGonderildi or OrderStatus.KismenTeslimAlindi && o.ExpectedDeliveryDate < DateTime.Today)
-                e.Appearance.ForeColor = Color.Firebrick;
+                e.Appearance.ForeColor = StatusColors.Red;
         };
         _view.FocusedRowObjectChanged += (_, _) => ShowDetails();
 
@@ -61,7 +61,7 @@ public class PurchaseOrdersModule : ModuleBase
         _itemsView.Number(nameof(PurchaseOrderItem.VatRate), "KDV %", "n0", 60);
         _itemsView.Money(nameof(PurchaseOrderItem.LineTotal), "Tutar", sum: true);
 
-        var split = new SplitContainerControl { Dock = DockStyle.Fill, Horizontal = false, SplitterPosition = 420 };
+        var split = new SplitContainerControl { Dock = DockStyle.Fill, Horizontal = false }.UseRatio(0.6);
         split.Panel1.Controls.Add(_grid);
         var detail = new GroupControl { Text = "Sipariş Kalemleri", Dock = DockStyle.Fill };
         detail.Controls.Add(_itemsGrid);

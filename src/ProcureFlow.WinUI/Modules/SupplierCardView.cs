@@ -80,7 +80,7 @@ internal static class SupplierCardView
         var place = Element(view, location, 80, 44);
         place.Width = 264;
         place.Appearance.Normal.TextOptions.WordWrap = DevExpress.Utils.WordWrap.NoWrap;
-        place.Appearance.Normal.ForeColor = Color.Gray;
+        place.Appearance.Normal.BindForeColor(() => StatusColors.Muted);
 
         var cats = Element(view, categories, 16, 82);
         cats.Width = 328;
@@ -89,10 +89,10 @@ internal static class SupplierCardView
 
         var stars = Element(view, rating, 16, 116);
         stars.Appearance.Normal.Font = new Font("Segoe UI", 11f);
-        stars.Appearance.Normal.ForeColor = StatusColors.Orange;
+        stars.Appearance.Normal.BindForeColor(() => StatusColors.Orange);
 
         var passive = Element(view, status, 290, 118);
-        passive.Appearance.Normal.ForeColor = StatusColors.Red;
+        passive.Appearance.Normal.BindForeColor(() => StatusColors.Red);
         passive.Appearance.Normal.Font = new Font("Segoe UI Semibold", 9f);
 
         return view;

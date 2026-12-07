@@ -44,7 +44,7 @@ public class AiResultView : XtraUserControl
         _caption.Appearance.TextOptions.WordWrap = DevExpress.Utils.WordWrap.Wrap;
         _provider.Dock = DockStyle.Top;
         _provider.AutoSizeMode = LabelAutoSizeMode.Vertical;
-        _provider.Appearance.ForeColor = Color.Gray;
+        _provider.Appearance.BindForeColor(() => StatusColors.Muted);
         titles.Controls.Add(_provider);
         titles.Controls.Add(_caption);
         header.Controls.Add(titles);
@@ -76,7 +76,7 @@ public class AiResultView : XtraUserControl
             Dock = DockStyle.Top,
             AutoSizeMode = LabelAutoSizeMode.Vertical
         };
-        disclaimer.Appearance.ForeColor = Color.Gray;
+        disclaimer.Appearance.BindForeColor(() => StatusColors.Muted);
         disclaimer.Appearance.TextOptions.WordWrap = DevExpress.Utils.WordWrap.Wrap;
 
         var bar = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 34, WrapContents = false, Padding = Padding.Empty };

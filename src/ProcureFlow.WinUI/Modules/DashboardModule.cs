@@ -8,12 +8,12 @@ namespace ProcureFlow.WinUI.Modules;
 
 public class DashboardModule : ModuleBase
 {
-    private readonly KpiTile _pending = new("Onay bekleyen talep", StatusColors.Orange, Icons.Request);
-    private readonly KpiTile _openOrders = new("Açık sipariş", StatusColors.Blue, Icons.Order);
-    private readonly KpiTile _monthSpend = new("Bu ay harcama", StatusColors.Green, Icons.Invoice);
-    private readonly KpiTile _yearSpend = new("Bu yıl harcama", Color.FromArgb(0, 150, 136), Icons.Money);
-    private readonly KpiTile _overdue = new("Vadesi geçen fatura", StatusColors.Red, Icons.Unpaid);
-    private readonly KpiTile _criticalStock = new("Kritik stok", StatusColors.Purple, Icons.Warning);
+    private readonly KpiTile _pending = new("Onay bekleyen talep", () => StatusColors.Orange, Icons.Request);
+    private readonly KpiTile _openOrders = new("Açık sipariş", () => StatusColors.Blue, Icons.Order);
+    private readonly KpiTile _monthSpend = new("Bu ay harcama", () => StatusColors.Green, Icons.Invoice);
+    private readonly KpiTile _yearSpend = new("Bu yıl harcama", () => StatusColors.Teal, Icons.Money);
+    private readonly KpiTile _overdue = new("Vadesi geçen fatura", () => StatusColors.Red, Icons.Unpaid);
+    private readonly KpiTile _criticalStock = new("Kritik stok", () => StatusColors.Purple, Icons.Warning);
 
     private readonly ChartControl _monthlyChart = new() { Dock = DockStyle.Fill };
     private readonly ChartControl _categoryChart = new() { Dock = DockStyle.Fill };
@@ -149,15 +149,15 @@ public class DashboardModule : ModuleBase
         var previousMonth = monthly.Count >= 2 ? monthly[^2].Amount : 0m;
 
         _pending.SetValue(summary.PendingApprovals.ToString(), "Talepler ekranına git →",
-            summary.PendingApprovals > 0 ? StatusColors.Orange : null);
+            summary.PendingApprovals > 0 ? () => StatusColors.Orange : null);
         _openOrders.SetValue(summary.OpenOrders.ToString(), "Teslimat bekleyen siparişler →");
         _monthSpend.SetValue($"{summary.MonthSpend:N0} ₺",
             previousMonth > 0 ? $"Geçen ay {previousMonth:N0} ₺" : DateTime.Today.ToString("MMMM yyyy"));
         _yearSpend.SetValue($"{summary.YearSpend:N0} ₺", $"{DateTime.Today.Year} toplamı");
         _overdue.SetValue(summary.OverdueInvoiceCount.ToString(), $"{summary.OverdueAmount:N0} ₺ gecikmiş borç",
-            summary.OverdueInvoiceCount > 0 ? Color.Firebrick : null);
+            summary.OverdueInvoiceCount > 0 ? () => StatusColors.Red : null);
         _criticalStock.SetValue(summary.CriticalStockCount.ToString(), "Minimum seviyenin altında",
-            summary.CriticalStockCount > 0 ? Color.Purple : null);
+            summary.CriticalStockCount > 0 ? () => StatusColors.Purple : null);
 
         _monthlyChart.DataSource = monthly;
         _categoryChart.DataSource = await dashboard.GetSpendByCategoryAsync();
