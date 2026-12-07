@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using ProcureFlow.Business.Approvals;
 using ProcureFlow.Business.Common;
+using ProcureFlow.Business.Services;
 using ProcureFlow.DataAccess.Context;
 using ProcureFlow.Entities.Enums;
 using ProcureFlow.Entities.Organization;
@@ -182,5 +183,35 @@ public sealed class MyRequestDecisionSource : NotificationSourceBase
                 NotificationSeverity.Warning, NotificationTarget.PurchaseRequests, r.Id, r.ApprovedAt)
             : new Notification($"{r.RequestNo} onaylandı", $"{r.Title} · {r.ApprovedBy?.FullName}",
                 NotificationSeverity.Info, NotificationTarget.PurchaseRequests, r.Id, r.ApprovedAt)).ToList();
+    }
+}
+
+/// <summary>
+/// Bütçe kullanımı uyarı eşiğini (%80) geçen ya da bekleyen taleplerle aşılacak departmanlar.
+/// Yönetici tüm departmanları, departman yöneticisi kendi departmanını görür.
+/// </summary>
+public sealed class BudgetThresholdSource : NotificationSourceBase
+{
+    private readonly BudgetService _budgets;
+
+    public BudgetThresholdSource(ProcureFlowDbContext db, IDateTimeProvider clock, BudgetService budgets) : base(db, clock) => _budgets = budgets;
+
+    public override bool AppliesTo(Employee user) => user.Role is UserRole.Yonetici or UserRole.DepartmanYoneticisi;
+
+    public override async Task<IReadOnlyList<Notification>> GetAsync(Employee user, CancellationToken cancellationToken = default)
+    {
+        var report = await _budgets.GetReportAsync(Today.Year);
+        return report
+            .Where(r => r.Level != BudgetLevel.Normal)
+            .Select(r => r.Level == BudgetLevel.Exceeded
+                ? new Notification($"{r.Department} bütçesi aşıldı",
+                    $"Kullanım %{r.UsagePercent:N0} · aşım {(-r.Remaining):N0} ₺", NotificationSeverity.Critical,
+                    NotificationTarget.Budgets, r.DepartmentId, null)
+                : new Notification($"{r.Department} bütçesinin %{r.UsagePercent:N0}'i kullanıldı",
+                    r.ProjectedPercent >= 100
+                        ? $"Bekleyen talepler onaylanırsa %{r.ProjectedPercent:N0} olacak · kalan {r.Remaining:N0} ₺"
+                        : $"Kalan {r.Remaining:N0} ₺ · yıl sonu tahmini %{r.ForecastPercent:N0}",
+                    NotificationSeverity.Warning, NotificationTarget.Budgets, r.DepartmentId, null))
+            .ToList();
     }
 }

@@ -108,6 +108,8 @@ public sealed class NotificationsView : XtraUserControl
         NotificationTarget.PurchaseOrders => "Siparişler",
         NotificationTarget.Invoices => "Faturalar",
         NotificationTarget.Products => "Ürünler",
+        NotificationTarget.Budgets => "Bütçe yönetimi",
+        NotificationTarget.Suppliers => "Tedarikçi performansı",
         _ => string.Empty
     };
 

@@ -68,6 +68,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<INotificationSource, LateDeliverySource>();
         services.AddScoped<INotificationSource, ExpiringQuotationSource>();
         services.AddScoped<INotificationSource, MyRequestDecisionSource>();
+        services.AddScoped<INotificationSource, BudgetThresholdSource>();
         services.AddScoped<NotificationService>();
 
         // Yapay zeka: tek HttpClient örneği uygulama boyunca paylaşılır (soket tükenmesini önler).

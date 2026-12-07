@@ -184,6 +184,14 @@ public class MainForm : FluentDesignForm
 
         _menu.Elements.AddRange(new[] { overview, procurement, definitions });
 
+        // Analiz: bütçe (yönetici, departman yöneticisi, satın alma) ve tedarikçi performansı (satın alma).
+        if (isBuyer || _session.IsInRole(UserRole.DepartmanYoneticisi))
+        {
+            var analysis = Group("Analiz");
+            analysis.Elements.Add(Item<BudgetModule>("Bütçe Yönetimi", Icons.Budget));
+            _menu.Elements.Add(analysis);
+        }
+
         if (isAdmin)
         {
             var organization = Group("Organizasyon");
@@ -295,6 +303,7 @@ public class MainForm : FluentDesignForm
             ProcureFlow.Business.Notifications.NotificationTarget.Quotations => typeof(QuotationsModule),
             ProcureFlow.Business.Notifications.NotificationTarget.PurchaseOrders => typeof(PurchaseOrdersModule),
             ProcureFlow.Business.Notifications.NotificationTarget.Invoices => typeof(InvoicesModule),
+            ProcureFlow.Business.Notifications.NotificationTarget.Budgets => typeof(BudgetModule),
             _ => typeof(ProductsModule)
         };
         OpenModule(moduleType);

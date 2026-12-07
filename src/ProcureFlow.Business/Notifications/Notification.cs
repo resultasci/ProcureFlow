@@ -16,7 +16,9 @@ public enum NotificationTarget
     Quotations,
     PurchaseOrders,
     Invoices,
-    Products
+    Products,
+    Budgets,
+    Suppliers
 }
 
 /// <summary>Kullanıcının dikkat etmesi gereken tek bir durum (onay bekleyen talep, vadesi geçen fatura...).</summary>
