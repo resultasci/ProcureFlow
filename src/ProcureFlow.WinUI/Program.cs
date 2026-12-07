@@ -19,7 +19,8 @@ internal static class Program
         ApplicationConfiguration.Initialize();
         ConfigureCulture();
         WindowsFormsSettings.SetPerMonitorDpiAware();
-        UserLookAndFeel.Default.SetSkinStyle(SkinStyle.WXI);
+        TurkishLocalization.Apply();
+        UiSettings.Current.ApplyTheme();
 
         Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
         Application.ThreadException += (_, e) =>
