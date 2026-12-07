@@ -2,7 +2,6 @@
 
 > Yapay zeka destekli, katmanlı mimariye sahip masaüstü satın alma (procurement) uygulaması.
 
-🚧 **Geliştirme aşamasında**
 
 ## Amaç
 
@@ -121,4 +120,78 @@ dotnet test
 
 ## Kurulum
 
-_Proje tamamlandığında eklenecek._
+### Gereksinimler
+
+| Bileşen | Sürüm / Not |
+|---|---|
+| İşletim sistemi | Windows 10 veya 11 |
+| .NET SDK | 9.0 |
+| IDE (isteğe bağlı) | Visual Studio 2022 (17.12+) veya Visual Studio 2026 — *.NET masaüstü geliştirme* iş yükü |
+| Veritabanı | SQL Server **LocalDB** (Visual Studio ile gelir) veya SQL Server Express |
+| DevExpress | WinForms 25.1 (lisanslı veya deneme sürümü kurulu olmalı; NuGet paketleri yerel DevExpress kaynağından gelir) |
+| Yapay zeka (isteğe bağlı) | Google Gemini API anahtarı — [Google AI Studio](https://aistudio.google.com) üzerinden ücretsiz alınabilir |
+
+### Adımlar
+
+1. **Depoyu klonlayın**
+
+   ```powershell
+   git clone https://github.com/resultasci/ProcureFlow.git
+   cd ProcureFlow
+   ```
+
+2. **Ayar dosyasını oluşturun.** Örnek dosyayı kopyalayın; `appsettings.json` git'e eklenmez.
+
+   ```powershell
+   Copy-Item src\ProcureFlow.WinUI\appsettings.example.json src\ProcureFlow.WinUI\appsettings.json
+   ```
+
+3. **Bağlantı dizesini kontrol edin.** Varsayılan değer LocalDB içindir. SQL Server Express kullanıyorsanız `ConnectionStrings:ProcureFlow` değerini örneğin şöyle değiştirin:
+
+   ```json
+   "ProcureFlow": "Server=.\SQLEXPRESS;Database=ProcureFlowDb;Trusted_Connection=True;TrustServerCertificate=True"
+   ```
+
+4. **(İsteğe bağlı) Yapay zeka anahtarını girin.** `appsettings.json` içindeki `Ai:ApiKey` alanına Gemini anahtarınızı yazın veya ortam değişkeni kullanın:
+
+   ```powershell
+   setx PROCUREFLOW_Ai__ApiKey "anahtarınız"
+   ```
+
+   Anahtar girilmezse uygulama çalışır; yalnızca yapay zeka butonları anahtarın nasıl tanımlanacağını anlatan bir uyarı gösterir.
+
+5. **Çalıştırın.** Visual Studio'da `ProcureFlow.sln` açıp **F5**'e basın veya:
+
+   ```powershell
+   dotnet run --project src\ProcureFlow.WinUI
+   ```
+
+   İlk açılışta veritabanı migration'larla otomatik oluşturulur ve demo verisi yüklenir. Demo kullanıcılarıyla giriş yapabilirsiniz.
+
+6. **Testleri çalıştırın** (veritabanı gerektirmez; bellek içi veritabanı kullanılır):
+
+   ```powershell
+   dotnet test
+   ```
+
+### Sorun Giderme
+
+| Belirti | Çözüm |
+|---|---|
+| *Veritabanına bağlanılamadı* | `sqllocaldb info` ile LocalDB'nin kurulu olduğunu kontrol edin; Express kullanıyorsanız bağlantı dizesini güncelleyin. |
+| DevExpress paketleri bulunamıyor | DevExpress 25.1 kurulumunu yapın; NuGet kaynaklarında *DevExpress 25.1 Local* görünmelidir (`dotnet nuget list source`). |
+| *API anahtarı geçersiz* / *Model bulunamadı* | `Ai:ApiKey` değerini ve `Ai:Model` değerinin AI Studio'daki güncel model adlarından biri olduğunu kontrol edin. |
+| Beklenmeyen hata | Ayrıntılar `%LOCALAPPDATA%\ProcureFlow\logs` klasörüne yazılır. |
+
+## Ekran Görüntüleri
+
+| | |
+|---|---|
+| ![Gösterge paneli](docs/screenshots/01-gosterge-paneli.png) | ![Satın alma talepleri](docs/screenshots/02-satin-alma-talepleri.png) |
+| **Gösterge paneli** — KPI kartları, aylık/kategori/tedarikçi harcamaları, bütçe kullanımı | **Satın alma talepleri** — durum renkleri, onay/ret, kalem detayı |
+| ![Teklif karşılaştırma](docs/screenshots/03-teklif-karsilastirma.png) | ![Yapay zeka teklif yorumu](docs/screenshots/08-yapay-zeka-teklif-yorumu.png) |
+| **Teklif karşılaştırma** — strateji seçimi, skor bileşenleri grafiği | **Yapay zeka teklif yorumu** — Gemini ile karar notu |
+| ![Siparişler](docs/screenshots/04-siparisler.png) | ![Faturalar](docs/screenshots/05-faturalar.png) |
+| **Siparişler** — mal kabul, faturalama | **Faturalar** — vade takibi, kısmi ödeme |
+| ![Tedarikçiler](docs/screenshots/06-tedarikciler.png) | ![Ürünler](docs/screenshots/07-urunler.png) |
+| **Tedarikçiler** — puan, kategori ilişkisi, yapay zeka risk analizi | **Ürünler** — kritik stok filtresi ve vurgusu |
