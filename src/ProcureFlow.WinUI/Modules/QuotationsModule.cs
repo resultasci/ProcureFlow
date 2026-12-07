@@ -104,6 +104,7 @@ public class QuotationsModule : ModuleBase
     public override string IconKey => Icons.Quotation;
 
     private PurchaseRequest? SelectedRequest => _requestsView.Focused<PurchaseRequest>();
+    protected override bool FocusEntity(int id) => _requestsView.FocusEntity<PurchaseRequest>(id);
     private QuotationComparison? SelectedQuotation => _comparisonView.Focused<QuotationComparison>();
     private IQuotationScoringStrategy Strategy => _strategies.First(s => s.Name == (string)_strategy.EditValue).Strategy;
 

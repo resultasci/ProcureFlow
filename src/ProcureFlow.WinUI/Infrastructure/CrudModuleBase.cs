@@ -65,6 +65,8 @@ public abstract class CrudModuleBase<T, TService> : ModuleBase
         if (focusedId is not null) FocusRow(focusedId.Value);
     }
 
+    protected override bool FocusEntity(int id) => ActiveView.FocusEntity<T>(id);
+
     protected void FocusRow(int id)
     {
         var view = ActiveView;

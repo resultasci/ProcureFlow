@@ -62,7 +62,12 @@ public abstract class ModuleBase : XtraUserControl
     public abstract Task LoadDataAsync();
 
     /// <summary>Ekran yeniden öne geldiğinde verileri tazeler (başka ekranda yapılan değişiklikler görünsün).</summary>
-    public Task RefreshAsync() => IsHandleCreated ? RunAsync(LoadDataAsync) : Task.CompletedTask;
+    public async Task RefreshAsync()
+    {
+        if (!IsHandleCreated) return;
+        await RunAsync(LoadDataAsync);
+        ApplyPendingFocus();
+    }
 
     protected override async void OnLoad(EventArgs e)
     {
@@ -70,6 +75,28 @@ public abstract class ModuleBase : XtraUserControl
         // Araç çubuğu her zaman en üstte, içerik altında kalsın.
         _toolbar.SendToBack();
         await RunAsync(LoadDataAsync);
+        _loaded = true;
+        ApplyPendingFocus();
+    }
+
+    private bool _loaded;
+    private int? _pendingFocusId;
+
+    /// <summary>
+    /// Bildirimden gelindiğinde ilgili kaydı seçer. Veriler henüz yüklenmediyse yükleme bitince uygulanır.
+    /// </summary>
+    public void ShowEntity(int id)
+    {
+        _pendingFocusId = id;
+        if (_loaded) ApplyPendingFocus();
+    }
+
+    /// <summary>Ekranın ana listesinde kaydı odaklar; destekleyen ekranlar geçersiz kılar.</summary>
+    protected virtual bool FocusEntity(int id) => false;
+
+    private void ApplyPendingFocus()
+    {
+        if (_pendingFocusId is { } id && FocusEntity(id)) _pendingFocusId = null;
     }
 
     /// <summary>Araç çubuğuna düğme ekler; isteğe bağlı klavye kısayolu ipucunda da gösterilir.</summary>

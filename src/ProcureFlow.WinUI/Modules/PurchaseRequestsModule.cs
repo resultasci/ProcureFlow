@@ -107,6 +107,8 @@ public class PurchaseRequestsModule : ModuleBase
         => Get<ProcureFlow.Business.Ai.AiAssistantService>().DraftRequestFromTextAsync(need);
     private PurchaseRequest? Selected => _view.Focused<PurchaseRequest>();
 
+    protected override bool FocusEntity(int id) => _view.FocusEntity<PurchaseRequest>(id);
+
     public override async Task LoadDataAsync()
     {
         var focusedId = Selected?.Id;

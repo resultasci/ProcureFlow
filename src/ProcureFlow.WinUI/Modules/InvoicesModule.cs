@@ -77,6 +77,7 @@ public class InvoicesModule : ModuleBase
     public override string IconKey => Icons.Invoice;
 
     private Invoice? Selected => _view.Focused<Invoice>();
+    protected override bool FocusEntity(int id) => _view.FocusEntity<Invoice>(id);
 
     public override async Task LoadDataAsync()
     {

@@ -78,6 +78,7 @@ public class PurchaseOrdersModule : ModuleBase
 
     private PurchaseOrderService Service => Get<PurchaseOrderService>();
     private PurchaseOrder? Selected => _view.Focused<PurchaseOrder>();
+    protected override bool FocusEntity(int id) => _view.FocusEntity<PurchaseOrder>(id);
 
     public override async Task LoadDataAsync()
     {

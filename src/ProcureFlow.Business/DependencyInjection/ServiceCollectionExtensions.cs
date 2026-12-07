@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using ProcureFlow.Business.Ai;
 using ProcureFlow.Business.Common;
+using ProcureFlow.Business.Notifications;
 using ProcureFlow.Business.Numbering;
 using ProcureFlow.Business.Security;
 using ProcureFlow.Business.Seed;
@@ -45,6 +46,15 @@ public static class ServiceCollectionExtensions
         services.AddScoped<PurchaseOrderService>();
         services.AddScoped<InvoiceService>();
         services.AddScoped<DashboardService>();
+
+        // Bildirim kaynakları: her uyarı türü ayrı bir sınıftır, NotificationService hepsini birlikte çalıştırır.
+        services.AddScoped<INotificationSource, PendingApprovalSource>();
+        services.AddScoped<INotificationSource, InvoiceDueSource>();
+        services.AddScoped<INotificationSource, CriticalStockSource>();
+        services.AddScoped<INotificationSource, LateDeliverySource>();
+        services.AddScoped<INotificationSource, ExpiringQuotationSource>();
+        services.AddScoped<INotificationSource, MyRequestDecisionSource>();
+        services.AddScoped<NotificationService>();
 
         // Yapay zeka: tek HttpClient örneği uygulama boyunca paylaşılır (soket tükenmesini önler).
         var ai = aiOptions ?? new AiOptions();

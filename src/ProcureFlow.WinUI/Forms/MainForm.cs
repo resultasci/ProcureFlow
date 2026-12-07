@@ -4,6 +4,7 @@ using DevExpress.XtraBars.Navigation;
 using DevExpress.XtraEditors;
 using Microsoft.Extensions.DependencyInjection;
 using ProcureFlow.Business.Common;
+using ProcureFlow.Business.Services;
 using ProcureFlow.Entities.Enums;
 using ProcureFlow.WinUI.Infrastructure;
 using ProcureFlow.WinUI.Modules;
@@ -27,6 +28,10 @@ public class MainForm : FluentDesignForm
     private readonly LabelControl _pageDescription = new();
     private readonly PanelControl _aiPanel = new() { Dock = DockStyle.Right, Width = 460, Visible = false };
     private readonly AiResultView _aiView = new() { Dock = DockStyle.Fill };
+    private readonly PanelControl _notifyPanel = new() { Dock = DockStyle.Right, Width = 440, Visible = false };
+    private readonly NotificationsView _notifyView = new() { Dock = DockStyle.Fill };
+    private readonly System.Windows.Forms.Timer _notifyTimer = new() { Interval = 120_000 };
+    private BarButtonItem? _bellButton;
     private readonly Dictionary<Type, (ModuleBase Module, IServiceScope Scope)> _modules = new();
     private readonly Dictionary<Type, AccordionControlElement> _menuItems = new();
     private BarButtonItem? _themeButton;
@@ -53,6 +58,7 @@ public class MainForm : FluentDesignForm
         _container.Dock = DockStyle.Fill;
         _container.Controls.Add(_host);
         _container.Controls.Add(BuildAiPanel());
+        _container.Controls.Add(BuildNotificationPanel());
         _container.Controls.Add(BuildPageHeader());
 
         BuildMenu();
@@ -68,8 +74,16 @@ public class MainForm : FluentDesignForm
         KeyDown += (_, e) =>
         {
             if (e.KeyCode == Keys.Escape && _aiPanel.Visible) { HideAiPanel(); e.Handled = true; }
+            else if (e.KeyCode == Keys.Escape && _notifyPanel.Visible) { _notifyPanel.Visible = false; e.Handled = true; }
         };
-        Shown += (_, _) => OpenModule(typeof(DashboardModule));
+        Shown += async (_, _) =>
+        {
+            OpenModule(typeof(DashboardModule));
+            await RefreshNotificationsAsync();
+            _notifyTimer.Start();
+        };
+        // Bildirim sayısı iki dakikada bir arka planda tazelenir.
+        _notifyTimer.Tick += async (_, _) => await RefreshNotificationsAsync();
     }
 
     // --------------------------------------------------------------- başlık çubuğu
@@ -79,14 +93,27 @@ public class MainForm : FluentDesignForm
         var user = _session.RequireUser();
         _titleBar.FluentDesignForm = this;
 
-        var userItem = new BarStaticItem
+        var userItem = new BarButtonItem
         {
             Caption = $"{user.FullName}  ·  {EnumTexts.Get(user.Role)}",
-            Alignment = BarItemLinkAlignment.Right
+            Alignment = BarItemLinkAlignment.Right,
+            Hint = "Profil bilgileri ve parola değiştirme"
         };
         userItem.ImageOptions.SvgImage = Icons.Get(Icons.User);
         userItem.ImageOptions.SvgImageSize = new Size(16, 16);
         userItem.PaintStyle = BarItemPaintStyle.CaptionGlyph;
+        userItem.ItemClick += (_, _) =>
+        {
+            using var scope = _root.CreateScope();
+            using var profile = new ProfileForm(scope.ServiceProvider.GetRequiredService<EmployeeService>(), _session);
+            profile.ShowDialog(this);
+        };
+
+        _bellButton = new BarButtonItem { Caption = "Bildirimler", Alignment = BarItemLinkAlignment.Right, PaintStyle = BarItemPaintStyle.CaptionGlyph };
+        _bellButton.ImageOptions.SvgImage = Icons.Get(Icons.Bell);
+        _bellButton.ImageOptions.SvgImageSize = new Size(16, 16);
+        _bellButton.Hint = "Onay bekleyen talepler, vadesi yaklaşan faturalar, geciken siparişler ve kritik stok";
+        _bellButton.ItemClick += async (_, _) => await ToggleNotificationsAsync();
 
         _themeButton = new BarButtonItem { Alignment = BarItemLinkAlignment.Right, PaintStyle = BarItemPaintStyle.CaptionGlyph };
         _themeButton.ImageOptions.SvgImageSize = new Size(16, 16);
@@ -103,11 +130,12 @@ public class MainForm : FluentDesignForm
             Close();
         };
 
-        _titleBar.Items.AddRange(new BarItem[] { userItem, _themeButton, logout });
-        // Sağa hizalı öğeler sağdan sola dizilir: ekranda "kullanıcı · tema · çıkış" sırası için tersten eklenir.
+        _titleBar.Items.AddRange(new BarItem[] { _bellButton, userItem, _themeButton, logout });
+        // Sağa hizalı öğeler sağdan sola dizilir: ekranda "bildirim · kullanıcı · tema · çıkış" sırası için tersten eklenir.
         _titleBar.TitleItemLinks.Add(logout);
         _titleBar.TitleItemLinks.Add(_themeButton);
         _titleBar.TitleItemLinks.Add(userItem);
+        _titleBar.TitleItemLinks.Add(_bellButton);
     }
 
     private void UpdateThemeCaption()
@@ -219,8 +247,63 @@ public class MainForm : FluentDesignForm
         return _aiPanel;
     }
 
+    private Control BuildNotificationPanel()
+    {
+        _notifyPanel.Padding = new Padding(1, 0, 0, 0);
+        _notifyPanel.Controls.Add(_notifyView);
+        _notifyView.CloseRequested += () => _notifyPanel.Visible = false;
+        _notifyView.NotificationClicked += Navigate;
+        return _notifyPanel;
+    }
+
+    /// <summary>Bildirimleri yeniden sorgular, başlık çubuğundaki sayacı ve açıksa paneli günceller.</summary>
+    private async Task RefreshNotificationsAsync()
+    {
+        if (_bellButton is null || IsDisposed) return;
+        try
+        {
+            using var scope = _root.CreateScope();
+            var items = await scope.ServiceProvider.GetRequiredService<ProcureFlow.Business.Notifications.NotificationService>().GetAsync();
+            var urgent = items.Count(n => n.Severity >= ProcureFlow.Business.Notifications.NotificationSeverity.Warning);
+            _bellButton.Caption = urgent > 0 ? $"Bildirimler ({urgent})" : "Bildirimler";
+            _bellButton.ItemAppearance.Normal.ForeColor = urgent > 0 ? StatusColors.Red : Color.Empty;
+            _bellButton.ItemAppearance.Normal.Options.UseForeColor = urgent > 0;
+            _notifyView.SetItems(items);
+        }
+        catch (Exception ex)
+        {
+            // Bildirim alınamaması uygulamayı durdurmamalı; ayrıntı günlük dosyasına yazılır.
+            ErrorLog.Write(ex);
+        }
+    }
+
+    private async Task ToggleNotificationsAsync()
+    {
+        if (_notifyPanel.Visible) { _notifyPanel.Visible = false; return; }
+        if (_aiPanel.Visible) HideAiPanel();
+        _notifyPanel.Visible = true;
+        await RefreshNotificationsAsync();
+    }
+
+    /// <summary>Bildirimin işaret ettiği ekranı açar ve ilgili kaydı seçer.</summary>
+    private void Navigate(ProcureFlow.Business.Notifications.Notification notification)
+    {
+        var moduleType = notification.Target switch
+        {
+            ProcureFlow.Business.Notifications.NotificationTarget.PurchaseRequests => typeof(PurchaseRequestsModule),
+            ProcureFlow.Business.Notifications.NotificationTarget.Quotations => typeof(QuotationsModule),
+            ProcureFlow.Business.Notifications.NotificationTarget.PurchaseOrders => typeof(PurchaseOrdersModule),
+            ProcureFlow.Business.Notifications.NotificationTarget.Invoices => typeof(InvoicesModule),
+            _ => typeof(ProductsModule)
+        };
+        OpenModule(moduleType);
+        if (notification.EntityId is { } id && _current?.GetType() == moduleType) _current.ShowEntity(id);
+        _notifyPanel.Visible = false;
+    }
+
     private async void ShowAiPanel(string title, string provider, Func<CancellationToken, Task<string>> generate)
     {
+        _notifyPanel.Visible = false;
         _aiPanel.Visible = true;
         await _aiView.ShowAsync(title, provider, generate);
     }
@@ -274,10 +357,14 @@ public class MainForm : FluentDesignForm
         _pageDescription.Text = _current.Description;
         if (_menuItems.TryGetValue(moduleType, out var element))
             _menu.SelectedElement = element;
+
+        // Başka ekranda yapılan işlemler (onay, ödeme...) bildirim sayısını değiştirmiş olabilir.
+        _ = RefreshNotificationsAsync();
     }
 
     protected override void OnFormClosed(FormClosedEventArgs e)
     {
+        _notifyTimer.Dispose();
         _aiView.Cancel();
         foreach (var (module, scope) in _modules.Values)
         {

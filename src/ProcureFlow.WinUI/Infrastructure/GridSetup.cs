@@ -122,6 +122,20 @@ public static class GridSetup
 
     public static T? Focused<T>(this DevExpress.XtraGrid.Views.Base.ColumnView view) where T : class => view.GetFocusedRow() as T;
 
+    /// <summary>Kimliği verilen kaydı bulup odaklar; listede yoksa false döner.</summary>
+    public static bool FocusEntity<T>(this DevExpress.XtraGrid.Views.Base.ColumnView view, int id) where T : ProcureFlow.Entities.Common.BaseEntity
+    {
+        for (var handle = 0; handle < view.DataRowCount; handle++)
+        {
+            if (view.GetRow(handle) is T row && row.Id == id)
+            {
+                view.FocusedRowHandle = handle;
+                return true;
+            }
+        }
+        return false;
+    }
+
     /// <summary>Izgarayı kullanıcının seçtiği konuma Excel dosyası olarak aktarır.</summary>
     public static void ExportToExcel(this GridControl grid, IWin32Window owner, string defaultName)
     {
