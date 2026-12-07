@@ -15,7 +15,7 @@ namespace ProcureFlow.DataAccess.Auditing;
 public sealed class AuditSaveChangesInterceptor : SaveChangesInterceptor
 {
     /// <summary>İzlenmeyen teknik alanlar.</summary>
-    private static readonly HashSet<string> IgnoredProperties = new() { "CreatedAt", "UpdatedAt", "IsDeleted", "RowVersion" };
+    private static readonly HashSet<string> IgnoredProperties = new() { "CreatedAt", "UpdatedAt", "IsDeleted", "RowVersion", "Content" };
 
     /// <summary>Değeri yazılmayan, yalnızca "değişti" olarak işaretlenen hassas alanlar.</summary>
     private static readonly HashSet<string> MaskedProperties = new() { "PasswordHash" };

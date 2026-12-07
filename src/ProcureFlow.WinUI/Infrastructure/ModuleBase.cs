@@ -49,6 +49,14 @@ public abstract class ModuleBase : XtraUserControl
         form.ShowDialog(FindForm());
     }
 
+    /// <summary>Belgenin eklerini (PDF, tarama, irsaliye…) yönetme penceresini açar.</summary>
+    protected Task ShowAttachmentsAsync(string entityType, int entityId, string title)
+    {
+        using var form = new ProcureFlow.WinUI.Forms.AttachmentsForm(Get<ProcureFlow.Business.Services.AttachmentService>(), entityType, entityId, title);
+        form.ShowDialog(FindForm());
+        return Task.CompletedTask;
+    }
+
     /// <summary>Başka bir ekranın açılmasını ister (ör. dashboard kartından talepler ekranına geçiş).</summary>
     public event Action<Type>? OpenModuleRequested;
 

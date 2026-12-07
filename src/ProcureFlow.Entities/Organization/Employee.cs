@@ -14,6 +14,9 @@ public class Employee : Person
     public UserRole Role { get; set; } = UserRole.Personel;
     public bool IsActive { get; set; } = true;
 
+    /// <summary>Yönetici parolayı sıfırladıysa kullanıcı ilk girişte yeni parola belirlemek zorundadır.</summary>
+    public bool MustChangePassword { get; set; }
+
     public int DepartmentId { get; set; }
     public Department Department { get; set; } = null!;
 

@@ -324,7 +324,25 @@ public class SuppliersModule : CrudModuleBase<Supplier, SupplierService>
 
 public class EmployeesModule : CrudModuleBase<Employee, EmployeeService>
 {
-    public EmployeesModule(IServiceProvider services) : base(services) { }
+    public EmployeesModule(IServiceProvider services) : base(services)
+    {
+        if (Service.CanModify)
+            AddButton("Parolayı Sıfırla", Icons.Key, ResetPasswordAsync,
+                "Parolasını unutan personele tek kullanımlık geçici parola verir; ilk girişte yenisini belirlemesi istenir.", showOverlay: false);
+    }
+
+    private async Task ResetPasswordAsync()
+    {
+        if (ActiveView.Focused<Employee>() is not { } employee) return;
+        if (!Messages.Confirm(FindForm(), $"{employee.FullName} için geçici parola oluşturulsun mu?\n\nMevcut parolası hemen geçersiz olur.")) return;
+
+        var temporary = await Service.ResetPasswordAsync(employee.Id);
+        Clipboard.SetText(temporary);
+        Messages.Info(FindForm(),
+            $"Geçici parola: {temporary}\n\nParola panoya kopyalandı; kişiye güvenli bir yoldan iletin. " +
+            "Bu pencere kapandıktan sonra parola bir daha gösterilemez. Kullanıcı ilk girişinde kendi parolasını belirleyecek.");
+        await LoadDataAsync();
+    }
 
     public override string Caption => "Personel";
     public override string Description => "Kullanıcılar, rolleri ve bağlı oldukları departmanlar.";
@@ -341,6 +359,7 @@ public class EmployeesModule : CrudModuleBase<Employee, EmployeeService>
         view.Text(nameof(Employee.Email), "E-posta", 200);
         view.Text(nameof(Employee.Phone), "Telefon", 110);
         view.Bool(nameof(Employee.IsActive), "Aktif");
+        view.Bool(nameof(Employee.MustChangePassword), "Parola Yenilenecek", 120);
     }
 
     protected override Employee CreateNew() => new() { IsActive = true, Role = UserRole.Personel };

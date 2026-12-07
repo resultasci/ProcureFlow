@@ -56,6 +56,8 @@ public static class ServiceCollectionExtensions
         services.AddScoped<InvoiceService>();
         services.AddScoped<DashboardService>();
         services.AddScoped<SupplierPerformanceService>();
+        services.AddScoped<AttachmentService>();
+        services.AddScoped<BackupService>();
         services.AddScoped<ProcureFlow.Business.Import.CatalogImportService>();
 
         // Hareket geçmişi: her SaveChanges, EF Core ara katmanı tarafından AuditLogs tablosuna işlenir.

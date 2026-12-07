@@ -34,6 +34,8 @@ public class PurchaseRequestsModule : ModuleBase
         _approve = AddButton("Onayla", Icons.Approve, ApproveAsync);
         _reject = AddButton("Reddet", Icons.Reject, RejectAsync);
         _cancel = AddButton("İptal Et", Icons.Cancel, CancelAsync);
+        AddButton("Ekler", Icons.Attach, () => Selected is { } r ? ShowAttachmentsAsync("PurchaseRequest", r.Id, r.RequestNo) : Task.CompletedTask,
+            "Seçili belgeye teklif, fatura, irsaliye gibi dosyalar ekler ya da eklenmiş dosyaları açar.", showOverlay: false);
         AddButton("Geçmiş", Icons.History, () => Selected is { } r ? ShowHistoryAsync("PurchaseRequest", r.Id, r.RequestNo) : Task.CompletedTask,
             "Seçili talepte kimin ne zaman neyi değiştirdiğini gösterir.", showOverlay: false);
         AddToolbarSeparator();

@@ -21,6 +21,8 @@ public class InvoicesModule : ModuleBase
     public InvoicesModule(IServiceProvider services) : base(services)
     {
         _pay = AddButton("Ödeme Gir", Icons.Payment, PayAsync);
+        AddButton("Ekler", Icons.Attach, () => Selected is { } r ? ShowAttachmentsAsync("Invoice", r.Id, r.DocumentNo) : Task.CompletedTask,
+            "Seçili belgeye teklif, fatura, irsaliye gibi dosyalar ekler ya da eklenmiş dosyaları açar.", showOverlay: false);
         AddButton("Geçmiş", Icons.History, () => Selected is { } r ? ShowHistoryAsync("Invoice", r.Id, r.DocumentNo) : Task.CompletedTask,
             "Seçili faturada kimin ne zaman neyi değiştirdiğini (ödemeler dahil) gösterir.", showOverlay: false);
         _print = AddButton("Fatura Dökümü", Icons.Print, PrintAsync, "Faturayı ödeme durumuyla birlikte yazdırılabilir döküm olarak açar.", showOverlay: false, shortcut: Keys.Control | Keys.P);

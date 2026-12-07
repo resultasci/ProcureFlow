@@ -39,6 +39,9 @@ public class QuotationsModule : ModuleBase
         AddButton("Teklifi Kabul Et ve Sipariş Oluştur", Icons.Approve, AcceptAsync);
         AddButton("Teklifi Reddet", Icons.Reject, RejectAsync);
         AddButton("Yapay Zeka Yorumu", Icons.Ai, ExplainWithAiAsync, showOverlay: false);
+        AddButton("Teklif Ekleri", Icons.Attach,
+            () => SelectedQuotation is { } q ? ShowAttachmentsAsync("Quotation", q.Quotation.Id, $"{q.Quotation.DocumentNo} · {q.Quotation.Supplier?.CompanyName}") : Task.CompletedTask,
+            "Seçili teklifin tedarikçiden gelen PDF'ini veya diğer belgelerini ekler ya da açar.", showOverlay: false);
         AddButton("Karşılaştırma Raporu", Icons.Print, PrintComparisonAsync, "Teklif karşılaştırmasını karar gerekçesi olarak yazdırılabilir rapora dönüştürür.", showOverlay: false, shortcut: Keys.Control | Keys.P);
         AddToolbarSeparator();
         AddButton("Yenile", Icons.Refresh, LoadDataAsync, shortcut: Keys.F5);

@@ -51,6 +51,9 @@ public static class Icons
     public const string Scorecard = "svgimages/business%20objects/bo_kpi_scorecard.svg";
     public const string Question = "svgimages/icon%20builder/actions_question.svg";
     public const string Import = "svgimages/xaf/action_modeldifferences_import.svg";
+    public const string Attach = "svgimages/icon%20builder/actions_attach.svg";
+    public const string Open = "svgimages/actions/open.svg";
+    public const string Save = "svgimages/diagramicons/save.svg";
 
     public static SvgImage? Get(string key)
     {

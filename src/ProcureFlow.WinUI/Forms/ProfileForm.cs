@@ -17,13 +17,17 @@ public sealed class ProfileForm : XtraForm
     private readonly LabelControl _message = new();
     private readonly SimpleButton _save = new() { Text = "Parolayı Değiştir" };
 
-    public ProfileForm(EmployeeService employees, UserSession session)
+    private readonly bool _forced;
+
+    /// <param name="temporaryPassword">Doluysa zorunlu parola değişikliği: mevcut parola alanı gizlenir, pencere başarıyla kapanır.</param>
+    public ProfileForm(EmployeeService employees, UserSession session, string? temporaryPassword = null)
     {
         _employees = employees;
         _session = session;
+        _forced = temporaryPassword is not null;
         var user = session.RequireUser();
 
-        Text = "Profilim";
+        Text = _forced ? "Yeni Parola Belirleyin" : "Profilim";
         StartPosition = FormStartPosition.CenterParent;
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MinimizeBox = MaximizeBox = false;
@@ -42,8 +46,19 @@ public sealed class ProfileForm : XtraForm
         AddInfo(info, "Departman", user.Department?.Name ?? "-");
         AddInfo(info, "E-posta", string.IsNullOrWhiteSpace(user.Email) ? "-" : user.Email);
 
-        var password = layout.Root.AddGroup("Parola Değiştir");
-        password.AddItem("Mevcut parola", _current);
+        var password = layout.Root.AddGroup(_forced ? "Yeni Parola" : "Parola Değiştir");
+        if (_forced)
+        {
+            _current.Text = temporaryPassword;
+            var notice = new LabelControl
+            {
+                Text = "Parolanız yönetici tarafından sıfırlandı. Devam etmek için yalnızca sizin bildiğiniz yeni bir parola belirleyin.",
+                AutoSizeMode = LabelAutoSizeMode.Vertical
+            };
+            notice.Appearance.ForeColor = StatusColors.Orange;
+            password.AddItem(string.Empty, notice).TextVisible = false;
+        }
+        else password.AddItem("Mevcut parola", _current);
         password.AddItem("Yeni parola", _new);
         password.AddItem("Yeni parola (tekrar)", _repeat);
 
@@ -63,7 +78,7 @@ public sealed class ProfileForm : XtraForm
 
         _save.Click += async (_, _) => await ChangePasswordAsync();
         AcceptButton = _save;
-        Shown += (_, _) => _current.Focus();
+        Shown += (_, _) => (_forced ? _new : _current).Focus();
     }
 
     private static TextEdit PasswordBox(string prompt)
@@ -96,6 +111,7 @@ public sealed class ProfileForm : XtraForm
             await _employees.ChangePasswordAsync(_session.RequireUser().Id, _current.Text, _new.Text);
             _current.Text = _new.Text = _repeat.Text = string.Empty;
             Messages.Toast(Owner, "Parolanız değiştirildi. Bir sonraki girişte yeni parolanızı kullanın.", "Parola güncellendi");
+            DialogResult = DialogResult.OK;
             Close();
         }
         catch (BusinessRuleException ex)

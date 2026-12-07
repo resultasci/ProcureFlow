@@ -202,6 +202,7 @@ public class MainForm : FluentDesignForm
             organization.Elements.Add(Item<DepartmentsModule>("Departmanlar", Icons.Department));
             organization.Elements.Add(Item<EmployeesModule>("Personel", Icons.Employee));
             organization.Elements.Add(Item<AuditLogModule>("Hareket Geçmişi", Icons.History));
+            organization.Elements.Add(Item<BackupModule>("Yedekleme", Icons.Save));
             _menu.Elements.Add(organization);
         }
     }

@@ -220,7 +220,36 @@ public class EmployeeService : CrudService<Employee>
 
         EnsurePasswordPolicy(newPassword);
         employee.PasswordHash = _hasher.Hash(newPassword);
+        employee.MustChangePassword = false;
         await Repository.SaveChangesAsync();
+    }
+
+    /// <summary>
+    /// Yönetici, parolasını unutan personele geçici parola verir. Kullanıcı ilk girişte yeni parola belirlemek
+    /// zorundadır. Geçici parola yalnızca bir kez (bu dönüş değeriyle) gösterilir, hiçbir yerde saklanmaz.
+    /// </summary>
+    public async Task<string> ResetPasswordAsync(int employeeId)
+    {
+        _session.RequireRole(UserRole.Yonetici);
+        var employee = await GetByIdAsync(employeeId);
+        var temporary = GenerateTemporaryPassword();
+        employee.PasswordHash = _hasher.Hash(temporary);
+        employee.MustChangePassword = true;
+        await Repository.SaveChangesAsync();
+        return temporary;
+    }
+
+    /// <summary>Karışabilecek karakterler (0/O, 1/l/I) olmadan, harf ve rakam içeren 10 karakter.</summary>
+    public static string GenerateTemporaryPassword()
+    {
+        const string letters = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ", digits = "23456789";
+        var chars = new char[10];
+        for (var i = 0; i < chars.Length; i++)
+        {
+            var pool = i is 3 or 7 ? digits : letters;
+            chars[i] = pool[System.Security.Cryptography.RandomNumberGenerator.GetInt32(pool.Length)];
+        }
+        return new string(chars);
     }
 
     protected override async Task BeforeAddAsync(Employee e)

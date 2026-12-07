@@ -16,14 +16,16 @@ public class LoginForm : XtraForm
     private const int BrandWidth = 380;
 
     private readonly AuthService _auth;
+    private readonly IServiceProvider _services;
     private readonly TextEdit _username = new();
     private readonly ButtonEdit _password = new();
     private readonly SimpleButton _login = new();
     private readonly LabelControl _error = new();
 
-    public LoginForm(AuthService auth)
+    public LoginForm(AuthService auth, IServiceProvider services)
     {
         _auth = auth;
+        _services = services;
         BuildUi();
     }
 
@@ -104,13 +106,19 @@ public class LoginForm : XtraForm
             Text = "<b>Demo hesaplar</b>\r\nadmin / Admin123!   ·   satinalma / Satin123!",
             AllowHtmlString = true,
             AutoSizeMode = LabelAutoSizeMode.None,
-            Location = new Point(left, 412),
+            Location = new Point(left, 420),
             Size = new Size(width, 50)
         };
         hint.Appearance.ForeColor = Color.Gray;
         hint.Appearance.TextOptions.WordWrap = DevExpress.Utils.WordWrap.Wrap;
 
-        panel.Controls.AddRange(new Control[] { title, subtitle, userCaption, _username, passCaption, _password, _error, _login, hint });
+        var forgot = new HyperlinkLabelControl { Text = "Parolamı unuttum", Location = new Point(left + width - 110, 394), Cursor = Cursors.Hand };
+        forgot.HyperlinkClick += (_, _) => Messages.Info(this,
+            "Güvenlik nedeniyle parolalar yalnızca sistem yöneticisi tarafından sıfırlanabilir.\n\n" +
+            "Yöneticinize başvurun: Personel ekranında \"Parolayı Sıfırla\" ile size tek kullanımlık geçici bir parola verir. " +
+            "O parolayla girdiğinizde kendi yeni parolanızı belirlemeniz istenir.");
+
+        panel.Controls.AddRange(new Control[] { title, subtitle, userCaption, _username, passCaption, _password, _error, _login, forgot, hint });
         return panel;
     }
 
@@ -121,6 +129,16 @@ public class LoginForm : XtraForm
         return label;
     }
 
+    /// <summary>Yönetici parolayı sıfırladıysa, geçici parolayla giren kullanıcı önce kendi parolasını belirler.</summary>
+    private bool ForcePasswordChange(string temporaryPassword)
+    {
+        using var profile = new ProfileForm(
+            Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<EmployeeService>(_services),
+            Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<ProcureFlow.Business.Common.UserSession>(_services),
+            temporaryPassword);
+        return profile.ShowDialog(this) == DialogResult.OK;
+    }
+
     private async Task LoginAsync()
     {
         _error.Text = string.Empty;
@@ -128,7 +146,14 @@ public class LoginForm : XtraForm
         UseWaitCursor = true;
         try
         {
-            await _auth.LoginAsync(_username.Text, _password.Text);
+            var user = await _auth.LoginAsync(_username.Text, _password.Text);
+            if (user.MustChangePassword && !ForcePasswordChange(_password.Text))
+            {
+                _auth.Logout();
+                _error.Text = "Devam etmek için yeni parolanızı belirlemelisiniz.";
+                _password.Text = string.Empty;
+                return;
+            }
             DialogResult = DialogResult.OK;
             Close();
         }
