@@ -1,11 +1,218 @@
+using DevExpress.XtraEditors;
+using DevExpress.XtraGrid;
+using DevExpress.XtraGrid.Views.Grid;
+using ProcureFlow.Business.Services;
+using ProcureFlow.Entities.Enums;
+using ProcureFlow.Entities.Requests;
+using ProcureFlow.WinUI.Forms;
 using ProcureFlow.WinUI.Infrastructure;
 
 namespace ProcureFlow.WinUI.Modules;
 
 public class PurchaseRequestsModule : ModuleBase
 {
-    public PurchaseRequestsModule(IServiceProvider services) : base(services) { }
-    public override string Caption => "PurchaseRequestsModule";
-    public override string IconKey => Icons.Report;
-    public override Task LoadDataAsync() => Task.CompletedTask;
+    private readonly GridControl _grid;
+    private readonly GridView _view;
+    private readonly GridControl _itemsGrid;
+    private readonly GridView _itemsView;
+    private readonly LabelControl _detailInfo = new();
+    private readonly LookUpEdit _statusFilter = new();
+
+    private readonly SimpleButton _edit;
+    private readonly SimpleButton _submit;
+    private readonly SimpleButton _approve;
+    private readonly SimpleButton _reject;
+    private readonly SimpleButton _cancel;
+
+    public PurchaseRequestsModule(IServiceProvider services) : base(services)
+    {
+        AddButton("Yeni Talep", Icons.Add, () => NewRequestAsync());
+        _edit = AddButton("Düzenle", Icons.Edit, EditAsync);
+        _submit = AddButton("Onaya Gönder", Icons.Send, SubmitAsync);
+        AddToolbarSeparator();
+        _approve = AddButton("Onayla", Icons.Approve, ApproveAsync);
+        _reject = AddButton("Reddet", Icons.Reject, RejectAsync);
+        _cancel = AddButton("İptal Et", Icons.Cancel, CancelAsync);
+        AddToolbarSeparator();
+        AddButton("Kritik Stoktan Talep", Icons.Warning, CreateFromCriticalStockAsync,
+            "Stoğu minimum seviyenin altına düşen ürünler için otomatik talep taslağı hazırlar.");
+        AddButton("Yenile", Icons.Refresh, LoadDataAsync);
+        AddButton("Excel'e Aktar", Icons.Excel, () => { _grid!.ExportToExcel(FindForm()!, "Talepler"); return Task.CompletedTask; });
+
+        var statuses = new List<EnumItem> { new(-1, "Tüm durumlar") };
+        statuses.AddRange(EnumTexts.Items<RequestStatus>());
+        _statusFilter.Properties.DataSource = statuses;
+        _statusFilter.Properties.ValueMember = nameof(EnumItem.Value);
+        _statusFilter.Properties.DisplayMember = nameof(EnumItem.Text);
+        _statusFilter.Properties.Columns.Add(new DevExpress.XtraEditors.Controls.LookUpColumnInfo(nameof(EnumItem.Text)));
+        _statusFilter.Properties.ShowHeader = false;
+        _statusFilter.Properties.ShowFooter = false;
+        _statusFilter.EditValue = -1;
+        _statusFilter.Width = 170;
+        _statusFilter.EditValueChanged += async (_, _) => await RunAsync(LoadDataAsync);
+        AddToolbarSeparator();
+        AddToolbarControl(_statusFilter);
+
+        (_grid, _view) = GridSetup.CreateReadOnlyGrid();
+        _view.Text(nameof(PurchaseRequest.RequestNo), "Talep No", 110);
+        _view.Date(nameof(PurchaseRequest.RequestDate), "Tarih");
+        _view.Text(nameof(PurchaseRequest.Title), "Başlık", 260);
+        _view.Text("Department.Name", "Departman", 150);
+        _view.Text("Requester.FullName", "Talep Eden", 130);
+        _view.Money(nameof(PurchaseRequest.EstimatedTotal), "Tahmini Tutar (₺)", sum: true, width: 130);
+        _view.Date(nameof(PurchaseRequest.NeededByDate), "İhtiyaç Tarihi");
+        _view.Text(nameof(PurchaseRequest.Status), "Durum", 130);
+        _view.Text("ApprovedBy.FullName", "Onaylayan/Reddeden", 140);
+        _view.ColorizeStatusColumn(nameof(PurchaseRequest.Status));
+        _view.FocusedRowObjectChanged += (_, _) => ShowDetails();
+        _view.DoubleClick += async (_, _) => await RunAsync(EditAsync);
+
+        (_itemsGrid, _itemsView) = GridSetup.CreateReadOnlyGrid(showFindPanel: false);
+        _itemsView.Text("Product.Code", "Kod", 90);
+        _itemsView.Text("Product.Name", "Ürün", 280);
+        _itemsView.Number(nameof(PurchaseRequestItem.Quantity), "Miktar");
+        _itemsView.Text("Product.Unit", "Birim", 70);
+        _itemsView.Money("Product.EstimatedUnitPrice", "Tahmini Birim Fiyat");
+        _itemsView.Money(nameof(PurchaseRequestItem.EstimatedLineTotal), "Tahmini Tutar", sum: true);
+        _itemsView.Text(nameof(PurchaseRequestItem.Note), "Not", 200);
+
+        var split = new SplitContainerControl
+        {
+            Dock = DockStyle.Fill,
+            Horizontal = false,
+            SplitterPosition = 420
+        };
+        split.Panel1.Controls.Add(_grid);
+
+        var detailGroup = new GroupControl { Dock = DockStyle.Fill, Text = "Talep Kalemleri" };
+        _detailInfo.Dock = DockStyle.Top;
+        _detailInfo.AutoSizeMode = LabelAutoSizeMode.Vertical;
+        _detailInfo.Padding = new Padding(6);
+        detailGroup.Controls.Add(_itemsGrid);
+        detailGroup.Controls.Add(_detailInfo);
+        split.Panel2.Controls.Add(detailGroup);
+
+        Controls.Add(split);
+        split.BringToFront();
+    }
+
+    public override string Caption => "Satın Alma Talepleri";
+    public override string IconKey => Icons.Request;
+
+    private PurchaseRequestService Service => Get<PurchaseRequestService>();
+    private PurchaseRequest? Selected => _view.Focused<PurchaseRequest>();
+
+    public override async Task LoadDataAsync()
+    {
+        var focusedId = Selected?.Id;
+        RequestStatus? status = _statusFilter.EditValue is RequestStatus s ? s : null;
+        _grid.DataSource = await Service.GetListAsync(status);
+
+        if (focusedId is not null)
+        {
+            for (var h = 0; h < _view.DataRowCount; h++)
+                if (_view.GetRow(h) is PurchaseRequest r && r.Id == focusedId) { _view.FocusedRowHandle = h; break; }
+        }
+        ShowDetails();
+    }
+
+    private void ShowDetails()
+    {
+        var request = Selected;
+        _itemsGrid.DataSource = request?.Items.ToList();
+        _detailInfo.Text = request switch
+        {
+            null => string.Empty,
+            { Status: RequestStatus.Reddedildi } => $"Ret gerekçesi: {request.RejectionReason}",
+            { Description: { Length: > 0 } d } => $"Açıklama: {d}",
+            _ => string.Empty
+        };
+        _detailInfo.Appearance.ForeColor = request?.Status == RequestStatus.Reddedildi ? Color.Firebrick : Color.Empty;
+        UpdateButtons(request);
+    }
+
+    private void UpdateButtons(PurchaseRequest? r)
+    {
+        var user = Session.CurrentUser;
+        bool canApprove = user?.CanApproveRequests == true;
+        bool owner = r is not null && user is not null && r.RequesterId == user.Id;
+
+        _edit.Enabled = r is { Status: RequestStatus.Taslak or RequestStatus.Reddedildi } && (owner || canApprove);
+        _submit.Enabled = r is { Status: RequestStatus.Taslak or RequestStatus.Reddedildi } && (owner || canApprove);
+        _approve.Enabled = canApprove && r is { Status: RequestStatus.OnayBekliyor };
+        _reject.Enabled = canApprove && r is { Status: RequestStatus.OnayBekliyor };
+        _cancel.Enabled = r is not null && PurchaseRequestService.CanTransition(r.Status, RequestStatus.IptalEdildi) && (owner || canApprove);
+    }
+
+    private async Task NewRequestAsync(IEnumerable<PurchaseRequestItem>? suggested = null)
+    {
+        var user = Session.RequireUser();
+        var products = await Get<ProductService>().GetAllAsync();
+        var budget = await Get<BudgetService>().GetStatusAsync(user.DepartmentId);
+
+        using var form = new PurchaseRequestEditForm(Service, products, budget, suggestedItems: suggested);
+        if (form.ShowDialog(FindForm()) == DialogResult.OK)
+            await LoadDataAsync();
+    }
+
+    private async Task EditAsync()
+    {
+        if (Selected is not { } row || !_edit.Enabled) return;
+        var request = await Service.GetDetailAsync(row.Id);
+        var products = await Get<ProductService>().GetAllAsync();
+        var budget = await Get<BudgetService>().GetStatusAsync(request.DepartmentId);
+
+        using var form = new PurchaseRequestEditForm(Service, products, budget, request);
+        form.ShowDialog(FindForm());
+        await LoadDataAsync();
+    }
+
+    private async Task SubmitAsync()
+    {
+        if (Selected is not { } r) return;
+        await Service.SubmitForApprovalAsync(r.Id);
+        await LoadDataAsync();
+    }
+
+    private async Task ApproveAsync()
+    {
+        if (Selected is not { } r) return;
+        var budget = await Get<BudgetService>().GetStatusAsync(r.DepartmentId);
+        if (!Messages.Confirm(FindForm(),
+                $"{r.RequestNo} numaralı talep onaylansın mı?\n\nTalep tutarı: {r.EstimatedTotal:N2} ₺\n" +
+                $"Departmanın kalan bütçesi: {budget.Remaining:N2} ₺ (kullanım %{budget.UsagePercent})"))
+            return;
+
+        await Service.ApproveAsync(r.Id);
+        await LoadDataAsync();
+    }
+
+    private async Task RejectAsync()
+    {
+        if (Selected is not { } r) return;
+        var reason = XtraInputBox.Show(FindForm(), "Ret gerekçesini yazın:", $"{r.RequestNo} - Talebi Reddet", string.Empty);
+        if (reason is null) return;
+
+        await Service.RejectAsync(r.Id, reason);
+        await LoadDataAsync();
+    }
+
+    private async Task CancelAsync()
+    {
+        if (Selected is not { } r) return;
+        if (!Messages.Confirm(FindForm(), $"{r.RequestNo} numaralı talep iptal edilsin mi? Bu işlem geri alınamaz.")) return;
+        await Service.CancelAsync(r.Id);
+        await LoadDataAsync();
+    }
+
+    private async Task CreateFromCriticalStockAsync()
+    {
+        var suggestions = await Service.SuggestItemsForCriticalStockAsync();
+        if (suggestions.Count == 0)
+        {
+            Messages.Info(FindForm(), "Kritik stok seviyesinin altında ürün bulunmuyor.");
+            return;
+        }
+        await NewRequestAsync(suggestions);
+    }
 }
