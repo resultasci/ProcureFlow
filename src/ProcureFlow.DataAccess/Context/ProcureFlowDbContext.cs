@@ -1,5 +1,6 @@
 using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
+using ProcureFlow.DataAccess.Common;
 using ProcureFlow.Entities.Auditing;
 using ProcureFlow.Entities.Catalog;
 using ProcureFlow.Entities.Common;
@@ -34,6 +35,18 @@ public class ProcureFlowDbContext : DbContext
     {
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(ProcureFlowDbContext).Assembly);
         ApplySoftDeleteFilter(modelBuilder);
+        ApplyRowVersion(modelBuilder);
+    }
+
+    /// <summary>Tüm temel varlıklara iyimser eşzamanlılık için rowversion sütunu ekler.</summary>
+    private static void ApplyRowVersion(ModelBuilder modelBuilder)
+    {
+        foreach (var entityType in modelBuilder.Model.GetEntityTypes())
+        {
+            if (!typeof(BaseEntity).IsAssignableFrom(entityType.ClrType) || entityType.BaseType is not null)
+                continue;
+            modelBuilder.Entity(entityType.ClrType).Property(nameof(BaseEntity.RowVersion)).IsRowVersion();
+        }
     }
 
     /// <summary>Silindi olarak işaretlenen kayıtları tüm sorgulardan otomatik olarak gizler.</summary>
@@ -54,13 +67,26 @@ public class ProcureFlowDbContext : DbContext
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {
         ApplyAuditAndSoftDelete();
-        return base.SaveChanges(acceptAllChangesOnSuccess);
+        try { return base.SaveChanges(acceptAllChangesOnSuccess); }
+        catch (DbUpdateConcurrencyException ex) { throw Conflict(ex); }
     }
 
-    public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
+    public override async Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
     {
         ApplyAuditAndSoftDelete();
-        return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+        try { return await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken); }
+        catch (DbUpdateConcurrencyException ex) { throw Conflict(ex); }
+    }
+
+    /// <summary>
+    /// Çakışan kayıtları izlemeden çıkarır (bir sonraki okuma veritabanındaki güncel hâli getirir)
+    /// ve kullanıcıya anlaşılır bir hata fırlatır.
+    /// </summary>
+    private ConcurrencyConflictException Conflict(DbUpdateConcurrencyException ex)
+    {
+        var names = ex.Entries.Select(e => e.Metadata.ClrType.Name).Distinct().ToList();
+        foreach (var entry in ex.Entries) entry.State = EntityState.Detached;
+        return new ConcurrencyConflictException(names, ex);
     }
 
     /// <summary>Oluşturma/güncelleme zamanlarını doldurur, silme işlemlerini yumuşak silmeye çevirir.</summary>

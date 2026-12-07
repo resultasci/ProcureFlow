@@ -52,6 +52,13 @@ public class Repository<T> : IRepository<T> where T : BaseEntity
 
     public void Remove(T entity) => Set.Remove(entity);
 
+    public void ExpectVersion(T entity, byte[]? version)
+    {
+        var entry = Context.Entry(entity);
+        if (version is not null) entry.Property(x => x.RowVersion).OriginalValue = version;
+        if (entry.State == EntityState.Unchanged) entry.State = EntityState.Modified;
+    }
+
     public Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
         => Context.SaveChangesAsync(cancellationToken);
 }

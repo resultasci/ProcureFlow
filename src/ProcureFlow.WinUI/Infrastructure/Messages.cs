@@ -1,3 +1,4 @@
+using ProcureFlow.DataAccess.Common;
 using DevExpress.XtraBars.Alerter;
 using DevExpress.XtraEditors;
 using Microsoft.EntityFrameworkCore;
@@ -9,6 +10,9 @@ namespace ProcureFlow.WinUI.Infrastructure;
 public static class Messages
 {
     private const string AppName = "ProcureFlow";
+
+    /// <summary>Bir kayıt başka kullanıcıyla çakıştığında tetiklenir; ana pencere açık ekranı yeniler.</summary>
+    public static event Action? ConcurrencyConflict;
 
     private static readonly AlertControl Alerts = new()
     {
@@ -50,6 +54,12 @@ public static class Messages
                 break;
             case BusinessRuleException b:
                 XtraMessageBox.Show(owner, b.Message, "İşlem yapılamadı", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                break;
+            case ConcurrencyConflictException c:
+                XtraMessageBox.Show(owner, c.Message, "Kayıt başka biri tarafından değiştirildi", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                // Eski veriyi gösteren düzenleme penceresi kapanır, ekran güncel verilerle yenilenir.
+                if (owner is Form { Modal: true } dialog) dialog.DialogResult = DialogResult.Cancel;
+                ConcurrencyConflict?.Invoke();
                 break;
             case DbUpdateException db:
                 XtraMessageBox.Show(owner,

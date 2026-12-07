@@ -300,7 +300,8 @@ public class PurchaseRequestEditForm : XtraForm
                 Title = _title.Text.Trim(),
                 Description = string.IsNullOrWhiteSpace(_description.Text) ? null : _description.Text.Trim(),
                 NeededByDate = _neededBy.EditValue as DateTime?,
-                RequestDate = _existing?.RequestDate ?? DateTime.Today
+                RequestDate = _existing?.RequestDate ?? DateTime.Today,
+                RowVersion = _existing?.RowVersion
             };
             foreach (var row in _items.Where(r => r.ProductId > 0))
                 request.Items.Add(new PurchaseRequestItem { Id = row.Id, ProductId = row.ProductId, Quantity = row.Quantity, Note = row.Note });

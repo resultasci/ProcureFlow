@@ -44,7 +44,10 @@ public class MainForm : FluentDesignForm
         _root = root;
         _session = session;
         BuildUi();
+        Messages.ConcurrencyConflict += OnConcurrencyConflict;
     }
+
+    private void OnConcurrencyConflict() => _ = _current?.RefreshAsync();
 
     private void BuildUi()
     {
@@ -376,6 +379,7 @@ public class MainForm : FluentDesignForm
 
     protected override void OnFormClosed(FormClosedEventArgs e)
     {
+        Messages.ConcurrencyConflict -= OnConcurrencyConflict;
         _notifyTimer.Dispose();
         _aiView.Cancel();
         foreach (var (module, scope) in _modules.Values)

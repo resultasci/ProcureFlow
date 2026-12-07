@@ -118,6 +118,7 @@ public class PurchaseRequestService
         request.Title = changes.Title;
         request.Description = changes.Description;
         request.NeededByDate = changes.NeededByDate;
+        _requests.ExpectVersion(request, changes.RowVersion);
 
         // Kalemleri yeniden oluştur: kaldırılanlar (yumuşak) silinir, kalanlar güncellenir.
         foreach (var removed in request.Items.Where(i => changes.Items.All(c => c.Id != i.Id)).ToList())

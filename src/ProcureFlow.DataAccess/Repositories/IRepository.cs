@@ -24,5 +24,12 @@ public interface IRepository<T> where T : BaseEntity
     void Update(T entity);
     void Remove(T entity);
 
+    /// <summary>
+    /// Takip edilen kaydın, kullanıcının düzenlemeye başladığı sürümle kaydedilmesini sağlar: arada başka biri
+    /// kaydı değiştirdiyse kaydetme <c>ConcurrencyConflictException</c> ile reddedilir. Alt kayıtlar değişse bile
+    /// ana kaydın sürümü artar.
+    /// </summary>
+    void ExpectVersion(T entity, byte[]? version);
+
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }
