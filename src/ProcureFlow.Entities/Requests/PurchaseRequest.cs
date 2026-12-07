@@ -27,6 +27,12 @@ public class PurchaseRequest : BaseEntity
 
     public ICollection<PurchaseRequestItem> Items { get; set; } = new List<PurchaseRequestItem>();
 
+    /// <summary>Onay zincirinde şimdiye kadar verilmiş onaylar.</summary>
+    public ICollection<RequestApproval> Approvals { get; set; } = new List<RequestApproval>();
+
+    /// <summary>Ret ya da yeniden gönderimle geçersiz sayılmamış imzalar.</summary>
+    public IEnumerable<RequestApproval> ActiveApprovals => Approvals.Where(a => !a.IsDeleted);
+
     /// <summary>Tahmini fiyatlarla hesaplanan talep tutarı.</summary>
     public decimal EstimatedTotal => Items.Sum(i => i.EstimatedLineTotal);
 }

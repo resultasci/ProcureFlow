@@ -16,6 +16,7 @@ internal class PurchaseRequestConfiguration : IEntityTypeConfiguration<PurchaseR
 
         b.HasIndex(x => x.RequestNo).IsUnique();
         b.HasIndex(x => x.Status);
+        b.Ignore(x => x.ActiveApprovals);
 
         b.HasOne(x => x.Requester).WithMany().HasForeignKey(x => x.RequesterId).OnDelete(DeleteBehavior.Restrict);
         b.HasOne(x => x.ApprovedBy).WithMany().HasForeignKey(x => x.ApprovedById).OnDelete(DeleteBehavior.Restrict);
@@ -35,5 +36,16 @@ internal class PurchaseRequestItemConfiguration : IEntityTypeConfiguration<Purch
         b.Property(x => x.Quantity).HasQuantityPrecision();
         b.Property(x => x.Note).HasMaxLength(250);
         b.HasOne(x => x.Product).WithMany().HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+internal class RequestApprovalConfiguration : IEntityTypeConfiguration<RequestApproval>
+{
+    public void Configure(EntityTypeBuilder<RequestApproval> b)
+    {
+        b.Property(x => x.LevelName).HasMaxLength(60).IsRequired();
+        b.HasIndex(x => new { x.PurchaseRequestId, x.Level });
+        b.HasOne(x => x.PurchaseRequest).WithMany(r => r.Approvals).HasForeignKey(x => x.PurchaseRequestId).OnDelete(DeleteBehavior.Cascade);
+        b.HasOne(x => x.Approver).WithMany().HasForeignKey(x => x.ApproverId).OnDelete(DeleteBehavior.Restrict);
     }
 }

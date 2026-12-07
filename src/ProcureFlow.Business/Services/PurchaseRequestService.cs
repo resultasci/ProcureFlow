@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using ProcureFlow.Business.Approvals;
 using ProcureFlow.Business.Common;
 using ProcureFlow.Business.Numbering;
 using ProcureFlow.Business.Validation;
@@ -32,6 +33,7 @@ public class PurchaseRequestService
     private readonly IRepository<Product> _products;
     private readonly IDocumentNumberGenerator _numbers;
     private readonly BudgetService _budget;
+    private readonly ApprovalChain _chain;
     private readonly UserSession _session;
     private readonly IDateTimeProvider _clock;
     private readonly PurchaseRequestValidator _validator = new();
@@ -41,6 +43,7 @@ public class PurchaseRequestService
         IRepository<Product> products,
         IDocumentNumberGenerator numbers,
         BudgetService budget,
+        ApprovalChain chain,
         UserSession session,
         IDateTimeProvider clock)
     {
@@ -48,6 +51,7 @@ public class PurchaseRequestService
         _products = products;
         _numbers = numbers;
         _budget = budget;
+        _chain = chain;
         _session = session;
         _clock = clock;
     }
@@ -64,6 +68,7 @@ public class PurchaseRequestService
             .Include(r => r.Requester)
             .Include(r => r.ApprovedBy)
             .Include(r => r.Items).ThenInclude(i => i.Product)
+            .Include(r => r.Approvals).ThenInclude(a => a.Approver)
             .AsQueryable();
 
         if (!_session.IsInRole(UserRole.Yonetici, UserRole.SatinAlmaUzmani))
@@ -81,6 +86,7 @@ public class PurchaseRequestService
                .Include(r => r.Requester)
                .Include(r => r.ApprovedBy)
                .Include(r => r.Items).ThenInclude(i => i.Product).ThenInclude(p => p.Category)
+               .Include(r => r.Approvals).ThenInclude(a => a.Approver)
                .FirstOrDefaultAsync(r => r.Id == id)
            ?? throw new EntityNotFoundException("Satın alma talebi", id);
 
@@ -141,35 +147,56 @@ public class PurchaseRequestService
         _validator.ValidateAndThrow(request);
         ChangeStatus(request, RequestStatus.OnayBekliyor);
         request.RejectionReason = null;
+        VoidApprovals(request); // yeniden gönderilen talep zincire baştan girer
         await _requests.SaveChangesAsync();
     }
 
-    /// <summary>Talebi onaylar. Onaylayanın yetkisi ve departmanın kalan bütçesi kontrol edilir.</summary>
-    public async Task ApproveAsync(int id)
+    /// <summary>Talebin tutarına göre imzası gereken onay seviyeleri.</summary>
+    public IReadOnlyList<ApprovalHandler> GetRequiredLevels(PurchaseRequest request)
+        => _chain.RequiredLevels(request.EstimatedTotal);
+
+    /// <summary>Onay bekleyen talepte sıradaki imza seviyesi.</summary>
+    public ApprovalHandler? GetPendingLevel(PurchaseRequest request)
+        => request.Status == RequestStatus.OnayBekliyor ? _chain.PendingLevel(request) : null;
+
+    /// <summary>
+    /// Oturumdaki kullanıcı adına onay verir. Onay zinciri (departman yöneticisi → genel müdür) tutara göre
+    /// hangi seviyelerin imzalaması gerektiğine karar verir; son seviye de onaylayınca talep onaylanır.
+    /// Departmanın kalan bütçesi her imzada kontrol edilir.
+    /// </summary>
+    public async Task<ApprovalDecision> ApproveAsync(int id)
     {
         var approver = _session.RequireUser();
         var request = await GetDetailAsync(id);
 
-        if (!approver.CanApproveRequests)
-            throw new BusinessRuleException("Talep onaylama yetkiniz bulunmuyor.");
+        if (request.Status != RequestStatus.OnayBekliyor)
+            throw new BusinessRuleException("Yalnızca onay bekleyen talepler onaylanabilir.");
 
-        if (approver.Role == UserRole.DepartmanYoneticisi && approver.DepartmentId != request.DepartmentId)
-            throw new BusinessRuleException("Departman yöneticileri yalnızca kendi departmanlarının taleplerini onaylayabilir.");
-
-        if (approver.Id == request.RequesterId && approver.Role != UserRole.Yonetici)
-            throw new BusinessRuleException("Kendi oluşturduğunuz talebi onaylayamazsınız.");
+        var decision = _chain.Evaluate(request, approver);
+        if (decision.Outcome == ApprovalOutcome.Denied)
+            throw new BusinessRuleException(decision.Message);
 
         var budget = await _budget.GetStatusAsync(request.DepartmentId, request.RequestDate.Year);
         if (!budget.CanAfford(request.EstimatedTotal))
             throw new BusinessRuleException(
                 $"Departman bütçesi yetersiz. Talep tutarı: {request.EstimatedTotal:N2} TL, kalan bütçe: {budget.Remaining:N2} TL.");
 
-        ChangeStatus(request, RequestStatus.Onaylandi);
-        request.ApprovedById = approver.Id;
-        request.ApprovedAt = _clock.Now;
+        var now = _clock.Now;
+        foreach (var level in decision.GrantedLevels)
+            request.Approvals.Add(new RequestApproval { Level = level.Level, LevelName = level.Name, ApproverId = approver.Id, ApprovedAt = now });
+
+        if (decision.Outcome == ApprovalOutcome.Completed)
+        {
+            ChangeStatus(request, RequestStatus.Onaylandi);
+            request.ApprovedById = approver.Id;
+            request.ApprovedAt = now;
+        }
+
         await _requests.SaveChangesAsync();
+        return decision;
     }
 
+    /// <summary>Talebi reddeder. Yalnızca sıradaki onay seviyesinde imza yetkisi olan kişi reddedebilir.</summary>
     public async Task RejectAsync(int id, string reason)
     {
         var approver = _session.RequireUser();
@@ -179,7 +206,12 @@ public class PurchaseRequestService
             throw new BusinessRuleException("Ret gerekçesi yazılmalıdır.");
 
         var request = await GetDetailAsync(id);
+        var pending = GetPendingLevel(request);
+        if (pending is not null && !pending.CanApprove(approver, request, out var denied) && approver.Role != UserRole.Yonetici)
+            throw new BusinessRuleException(denied);
+
         ChangeStatus(request, RequestStatus.Reddedildi);
+        VoidApprovals(request);
         request.RejectionReason = reason.Trim();
         request.ApprovedById = approver.Id;
         request.ApprovedAt = _clock.Now;
@@ -213,6 +245,13 @@ public class PurchaseRequestService
         if (!CanTransition(request.Status, target))
             throw new BusinessRuleException($"Talep '{request.Status}' durumundan '{target}' durumuna geçirilemez.");
         request.Status = target;
+    }
+
+    /// <summary>Ret ya da yeniden gönderimde önceki imzalar geçersiz sayılır (yumuşak silinir, geçmişte görünür).</summary>
+    private static void VoidApprovals(PurchaseRequest request)
+    {
+        foreach (var approval in request.ActiveApprovals.ToList())
+            approval.IsDeleted = true;
     }
 
     private void EnsureOwnerOrManager(PurchaseRequest request)

@@ -130,6 +130,11 @@ public class AiAssistantTests
         await requests.SubmitForApprovalAsync(request.Id);
         env.SignIn(env.ItManager);
         await requests.ApproveAsync(request.Id);
+        if ((await requests.GetDetailAsync(request.Id)).Status != ProcureFlow.Entities.Enums.RequestStatus.Onaylandi)
+        {
+            env.SignIn(env.Admin); // limit aşıldıysa genel müdür onayı
+            await requests.ApproveAsync(request.Id);
+        }
         env.SignIn(env.Buyer);
 
         var quotations = env.Get<QuotationService>();

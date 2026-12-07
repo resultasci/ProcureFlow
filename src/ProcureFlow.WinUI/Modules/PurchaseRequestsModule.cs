@@ -87,6 +87,7 @@ public class PurchaseRequestsModule : ModuleBase
         var detailGroup = new GroupControl { Dock = DockStyle.Fill, Text = "Talep Detayı" };
         _detailInfo.Dock = DockStyle.Top;
         _detailInfo.AutoSizeMode = LabelAutoSizeMode.Vertical;
+        _detailInfo.AllowHtmlString = true;
         BuildProgressBar();
         detailGroup.Controls.Add(_itemsGrid);
         detailGroup.Controls.Add(_detailInfo.WithMargin(new Padding(10, 2, 10, 4)));
@@ -162,7 +163,12 @@ public class PurchaseRequestsModule : ModuleBase
             RequestStatus.IptalEdildi => (0, null),
             _ => (0, null)
         };
-        if (note is not null)
+        if (request.Status == RequestStatus.OnayBekliyor && Service.GetPendingLevel(request) is { } pending)
+        {
+            var total = Service.GetRequiredLevels(request).Count;
+            approval.Description = total > 1 ? $"İmza {pending.Level - 1}/{total} · {pending.Name} bekleniyor" : $"{pending.Name} bekleniyor";
+        }
+        else if (note is not null)
             approval.Description = request.ApprovedAt is { } at && request.Status != RequestStatus.OnayBekliyor
                 ? $"{note} · {at:dd.MM.yyyy}"
                 : note;
@@ -180,16 +186,40 @@ public class PurchaseRequestsModule : ModuleBase
         var request = Selected;
         ShowProgress(request);
         _itemsGrid.DataSource = request?.Items.ToList();
-        _detailInfo.Text = request switch
+        var lines = new List<string>();
+        if (request is not null)
         {
-            null => string.Empty,
-            { Status: RequestStatus.Reddedildi } => $"Ret gerekçesi: {request.RejectionReason}",
-            { Description: { Length: > 0 } d } => $"Açıklama: {d}",
-            _ => string.Empty
-        };
-        _detailInfo.Appearance.ForeColor = request?.Status == RequestStatus.Reddedildi ? StatusColors.Red : Color.Empty;
+            if (ApprovalChainText(request) is { } chain) lines.Add(chain);
+            if (request.Status == RequestStatus.Reddedildi)
+                lines.Add($"<color={Hex(StatusColors.Red)}>Ret gerekçesi: {Html(request.RejectionReason)}</color>");
+            else if (request.Description is { Length: > 0 } d)
+                lines.Add($"Açıklama: {Html(d)}");
+        }
+        _detailInfo.Text = string.Join("<br>", lines);
         UpdateButtons(request);
     }
+
+    /// <summary>
+    /// "Onay zinciri: ✓ Departman Yöneticisi (Ayşe K., 05.12) → ○ Genel Müdür" biçiminde,
+    /// tutarın gerektirdiği imza seviyelerini ve kimin ne zaman imzaladığını gösterir.
+    /// </summary>
+    private string? ApprovalChainText(PurchaseRequest request)
+    {
+        if (request.Status is RequestStatus.Taslak or RequestStatus.IptalEdildi) return null;
+        var levels = Service.GetRequiredLevels(request);
+        var signed = request.ActiveApprovals.ToDictionary(a => a.Level);
+        if (request.Status != RequestStatus.OnayBekliyor && signed.Count == 0) return null; // eski kayıtlar: imza ayrıntısı yok
+
+        var parts = levels.Select(level => signed.TryGetValue(level.Level, out var a)
+            ? $"<color={Hex(StatusColors.Green)}>✓</color> {level.Name} <color={Hex(StatusColors.Muted)}>({Html(a.Approver?.FullName)}, {a.ApprovedAt:dd.MM HH:mm})</color>"
+            : request.Status == RequestStatus.OnayBekliyor
+                ? $"<color={Hex(StatusColors.Orange)}>○</color> {level.Name} <color={Hex(StatusColors.Muted)}>(bekleniyor)</color>"
+                : $"<color={Hex(StatusColors.Muted)}>○ {level.Name}</color>");
+        return "<b>Onay zinciri:</b>  " + string.Join("  →  ", parts);
+    }
+
+    private static string Hex(Color c) => $"#{c.R:X2}{c.G:X2}{c.B:X2}";
+    private static string Html(string? text) => (text ?? string.Empty).Replace("<", "‹").Replace(">", "›");
 
     private void UpdateButtons(PurchaseRequest? r)
     {
@@ -197,10 +227,14 @@ public class PurchaseRequestsModule : ModuleBase
         bool canApprove = user?.CanApproveRequests == true;
         bool owner = r is not null && user is not null && r.RequesterId == user.Id;
 
+        // Onay/ret yalnızca zincirde sıradaki seviyede imza yetkisi olana açılır.
+        bool canSign = canApprove && r is { Status: RequestStatus.OnayBekliyor }
+                       && Service.GetPendingLevel(r) is { } pending && pending.CanApprove(user!, r, out _);
+
         _edit.Enabled = r is { Status: RequestStatus.Taslak or RequestStatus.Reddedildi } && (owner || canApprove);
         _submit.Enabled = r is { Status: RequestStatus.Taslak or RequestStatus.Reddedildi } && (owner || canApprove);
-        _approve.Enabled = canApprove && r is { Status: RequestStatus.OnayBekliyor };
-        _reject.Enabled = canApprove && r is { Status: RequestStatus.OnayBekliyor };
+        _approve.Enabled = canSign;
+        _reject.Enabled = canSign;
         _cancel.Enabled = r is not null && PurchaseRequestService.CanTransition(r.Status, RequestStatus.IptalEdildi) && (owner || canApprove);
     }
 
@@ -239,14 +273,21 @@ public class PurchaseRequestsModule : ModuleBase
     {
         if (Selected is not { } r) return;
         var budget = await Get<BudgetService>().GetStatusAsync(r.DepartmentId);
+        var levels = Service.GetRequiredLevels(r);
+        var chain = levels.Count > 1
+            ? $"\nBu tutar {levels.Count} seviye onay gerektiriyor: {string.Join(" → ", levels.Select(l => l.Name))}.\n"
+            : string.Empty;
         if (!Messages.Confirm(FindForm(),
                 $"{r.RequestNo} numaralı talep onaylansın mı?\n\nTalep tutarı: {r.EstimatedTotal:N2} ₺\n" +
-                $"Departmanın kalan bütçesi: {budget.Remaining:N2} ₺ (kullanım %{budget.UsagePercent})"))
+                $"Departmanın kalan bütçesi: {budget.Remaining:N2} ₺ (kullanım %{budget.UsagePercent})\n" + chain))
             return;
 
-        await Service.ApproveAsync(r.Id);
+        var decision = await Service.ApproveAsync(r.Id);
         await LoadDataAsync();
-        Messages.Toast(FindForm(), $"{r.RequestNo} onaylandı.");
+        if (decision.Outcome == ProcureFlow.Business.Approvals.ApprovalOutcome.Forwarded)
+            Messages.Toast(FindForm(), decision.Message, $"{r.RequestNo} üst onaya iletildi");
+        else
+            Messages.Toast(FindForm(), $"{r.RequestNo} onaylandı.");
     }
 
     private async Task RejectAsync()

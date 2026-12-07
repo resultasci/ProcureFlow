@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using ProcureFlow.Business.Approvals;
 using ProcureFlow.Business.Common;
 using ProcureFlow.DataAccess.Context;
 using ProcureFlow.Entities.Enums;
@@ -26,30 +27,41 @@ public abstract class NotificationSourceBase : INotificationSource
     public abstract Task<IReadOnlyList<Notification>> GetAsync(Employee user, CancellationToken cancellationToken = default);
 }
 
-/// <summary>Onay yetkisi olan kullanıcıya bekleyen talepler (departman yöneticisine yalnızca kendi departmanı).</summary>
+/// <summary>
+/// Onay bekleyen talepler, yalnızca zincirde sıradaki seviyede imza yetkisi olan kullanıcıya bildirilir
+/// (departman yöneticisine kendi departmanı, limit aşan taleplerde genel müdüre).
+/// </summary>
 public sealed class PendingApprovalSource : NotificationSourceBase
 {
-    public PendingApprovalSource(ProcureFlowDbContext db, IDateTimeProvider clock) : base(db, clock) { }
+    private readonly ApprovalChain _chain;
+
+    public PendingApprovalSource(ProcureFlowDbContext db, IDateTimeProvider clock, ApprovalChain chain) : base(db, clock) => _chain = chain;
 
     public override bool AppliesTo(Employee user) => user.CanApproveRequests;
 
     public override async Task<IReadOnlyList<Notification>> GetAsync(Employee user, CancellationToken cancellationToken = default)
     {
-        var query = Db.PurchaseRequests.AsNoTracking().Include(r => r.Requester).Include(r => r.Items).ThenInclude(i => i.Product)
+        var query = Db.PurchaseRequests.AsNoTracking().Include(r => r.Requester).Include(r => r.Approvals)
+            .Include(r => r.Items).ThenInclude(i => i.Product)
             .Where(r => r.Status == RequestStatus.OnayBekliyor);
         if (user.Role == UserRole.DepartmanYoneticisi)
             query = query.Where(r => r.DepartmentId == user.DepartmentId);
 
         var requests = await query.ToListAsync(cancellationToken);
-        return requests.Select(r =>
-        {
-            var urgent = r.NeededByDate is { } needed && (needed.Date - Today).Days <= 3;
-            return new Notification(
-                $"{r.RequestNo} onayınızı bekliyor",
-                $"{r.Title} · {r.Requester?.FullName} · {r.EstimatedTotal:N0} ₺" + (urgent ? $" · ihtiyaç tarihi {r.NeededByDate:dd.MM}" : string.Empty),
-                urgent ? NotificationSeverity.Critical : NotificationSeverity.Warning,
-                NotificationTarget.PurchaseRequests, r.Id, r.RequestDate);
-        }).ToList();
+        return requests
+            .Select(r => (Request: r, Level: _chain.PendingLevel(r)))
+            .Where(x => x.Level is not null && x.Level.CanApprove(user, x.Request, out _))
+            .Select(x =>
+            {
+                var r = x.Request;
+                var urgent = r.NeededByDate is { } needed && (needed.Date - Today).Days <= 3;
+                var level = x.Level!.Level > 1 ? $" ({x.Level.Name} onayı)" : string.Empty;
+                return new Notification(
+                    $"{r.RequestNo} onayınızı bekliyor{level}",
+                    $"{r.Title} · {r.Requester?.FullName} · {r.EstimatedTotal:N0} ₺" + (urgent ? $" · ihtiyaç tarihi {r.NeededByDate:dd.MM}" : string.Empty),
+                    urgent ? NotificationSeverity.Critical : NotificationSeverity.Warning,
+                    NotificationTarget.PurchaseRequests, r.Id, r.RequestDate);
+            }).ToList();
     }
 }
 

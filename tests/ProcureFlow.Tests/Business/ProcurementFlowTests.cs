@@ -25,7 +25,9 @@ public class ProcurementFlowTests
         });
         await service.SubmitForApprovalAsync(request.Id);
         env.SignIn(env.ItManager);
-        await service.ApproveAsync(request.Id);
+        await service.ApproveAsync(request.Id);          // 1. seviye: departman yöneticisi
+        env.SignIn(env.Admin);
+        await service.ApproveAsync(request.Id);          // 62.000 ₺ > 50.000 ₺: genel müdür onayı
         env.SignIn(env.Buyer);
         return request;
     }

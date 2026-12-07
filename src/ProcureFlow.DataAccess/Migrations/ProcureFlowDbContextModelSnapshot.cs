@@ -673,6 +673,49 @@ namespace ProcureFlow.DataAccess.Migrations
                     b.ToTable("PurchaseRequestItems");
                 });
 
+            modelBuilder.Entity("ProcureFlow.Entities.Requests.RequestApproval", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("ApprovedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("ApproverId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("Level")
+                        .HasColumnType("int");
+
+                    b.Property<string>("LevelName")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)");
+
+                    b.Property<int>("PurchaseRequestId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ApproverId");
+
+                    b.HasIndex("PurchaseRequestId", "Level");
+
+                    b.ToTable("RequestApprovals");
+                });
+
             modelBuilder.Entity("ProcureFlow.Entities.Suppliers.Supplier", b =>
                 {
                     b.Property<int>("Id")
@@ -938,6 +981,25 @@ namespace ProcureFlow.DataAccess.Migrations
                     b.Navigation("PurchaseRequest");
                 });
 
+            modelBuilder.Entity("ProcureFlow.Entities.Requests.RequestApproval", b =>
+                {
+                    b.HasOne("ProcureFlow.Entities.Organization.Employee", "Approver")
+                        .WithMany()
+                        .HasForeignKey("ApproverId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ProcureFlow.Entities.Requests.PurchaseRequest", "PurchaseRequest")
+                        .WithMany("Approvals")
+                        .HasForeignKey("PurchaseRequestId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Approver");
+
+                    b.Navigation("PurchaseRequest");
+                });
+
             modelBuilder.Entity("ProcureFlow.Entities.Catalog.Category", b =>
                 {
                     b.Navigation("Products");
@@ -967,6 +1029,8 @@ namespace ProcureFlow.DataAccess.Migrations
 
             modelBuilder.Entity("ProcureFlow.Entities.Requests.PurchaseRequest", b =>
                 {
+                    b.Navigation("Approvals");
+
                     b.Navigation("Items");
                 });
 #pragma warning restore 612, 618

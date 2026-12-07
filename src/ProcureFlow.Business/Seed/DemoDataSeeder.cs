@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using ProcureFlow.Business.Approvals;
 using ProcureFlow.Business.Common;
 using ProcureFlow.Business.Security;
 using ProcureFlow.DataAccess.Context;
@@ -29,14 +30,17 @@ public sealed class DemoDataSeeder
     private readonly ProcureFlowDbContext _db;
     private readonly IPasswordHasher _hasher;
     private readonly IDateTimeProvider _clock;
+    private readonly ApprovalChain _chain;
+    private Employee _generalManager = null!;
     private readonly Random _random = new(2026);
     private readonly Dictionary<string, int> _sequences = new();
 
-    public DemoDataSeeder(ProcureFlowDbContext db, IPasswordHasher hasher, IDateTimeProvider clock)
+    public DemoDataSeeder(ProcureFlowDbContext db, IPasswordHasher hasher, IDateTimeProvider clock, ApprovalChain chain)
     {
         _db = db;
         _hasher = hasher;
         _clock = clock;
+        _chain = chain;
     }
 
     public async Task<bool> SeedIfEmptyAsync()
@@ -183,6 +187,7 @@ public sealed class DemoDataSeeder
     {
         var today = _clock.Today;
         var admin = employees.Single(e => e.Role == UserRole.Yonetici);
+        _generalManager = admin;
 
         Employee ManagerOf(Department d) =>
             employees.FirstOrDefault(e => e.DepartmentId == d.Id && e.Role == UserRole.DepartmanYoneticisi) ?? admin;
@@ -233,6 +238,16 @@ public sealed class DemoDataSeeder
             products, Max(thisMonth, today.AddDays(-1)), RequestStatus.OnayBekliyor);
         AddRequest("Eğitim salonu kırtasiye", ik, RequesterOf(ik), new[] { ("KRT-002", 3m), ("KRT-003", 40m) },
             products, today, RequestStatus.Taslak);
+
+        // Departman limitini (50.000 ₺) aşan talep: BT müdürü imzaladı, genel müdür onayı bekleniyor.
+        var bigRequest = AddRequest("Yeni proje ekibi için dizüstü bilgisayar ve ağ anahtarı", bt, RequesterOf(bt),
+            new[] { ("BLG-001", 2m), ("BLG-004", 1m) }, products, Max(thisMonth, today.AddDays(-3)), RequestStatus.OnayBekliyor);
+        var firstLevel = _chain.Head;
+        bigRequest.Approvals.Add(new RequestApproval
+        {
+            Level = firstLevel.Level, LevelName = firstLevel.Name, Approver = ManagerOf(bt),
+            ApprovedAt = bigRequest.RequestDate.AddDays(1).AddHours(9)
+        });
 
         AddRequest("Kağıt havlu ve dezenfektan", muh, RequesterOf(muh), new[] { ("TMZ-002", 25m), ("TMZ-003", 20m) },
             products, Max(thisMonth, today.AddDays(-5)), RequestStatus.Onaylandi, admin);
@@ -330,6 +345,20 @@ public sealed class DemoDataSeeder
 
         foreach (var (code, qty) in items)
             request.Items.Add(new PurchaseRequestItem { Product = products.Single(p => p.Code == code), Quantity = qty });
+
+        // Onaylanmış taleplerde tutarın gerektirdiği her seviye için imza kaydı (1: departman yöneticisi, 2: genel müdür).
+        if (request.ApprovedAt is { } approvedAt)
+        {
+            foreach (var level in _chain.RequiredLevels(request.EstimatedTotal))
+                request.Approvals.Add(new RequestApproval
+                {
+                    Level = level.Level,
+                    LevelName = level.Name,
+                    Approver = level.Level == 1 ? approver! : _generalManager,
+                    ApprovedAt = approvedAt.AddHours(level.Level - 1)
+                });
+            request.ApprovedBy = request.Approvals.Last().Approver;
+        }
 
         _db.PurchaseRequests.Add(request);
         return request;

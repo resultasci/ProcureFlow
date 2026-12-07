@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using ProcureFlow.Business.Ai;
+using ProcureFlow.Business.Approvals;
 using ProcureFlow.Business.Common;
 using ProcureFlow.Business.Notifications;
 using ProcureFlow.Business.Numbering;
@@ -41,6 +42,10 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ProductService>();
         services.AddScoped<SupplierService>();
         services.AddScoped<BudgetService>();
+
+        // Çok seviyeli onay: eşikler ApprovalPolicy içinde, zincir uygulama boyunca tek örnek.
+        services.AddSingleton(new ApprovalPolicy());
+        services.AddSingleton<ApprovalChain>();
         services.AddScoped<PurchaseRequestService>();
         services.AddScoped<QuotationService>();
         services.AddScoped<PurchaseOrderService>();
