@@ -42,6 +42,8 @@ public class Repository<T> : IRepository<T> where T : BaseEntity
 
     public Task<bool> AnyAsync(Expression<Func<T, bool>> predicate) => Set.AnyAsync(predicate);
 
+    public IQueryable<T> Table => Set;
+
     public IQueryable<T> Query() => Set.AsNoTracking();
 
     public async Task AddAsync(T entity) => await Set.AddAsync(entity);

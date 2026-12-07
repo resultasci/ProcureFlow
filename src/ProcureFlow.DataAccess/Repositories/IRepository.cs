@@ -14,6 +14,9 @@ public interface IRepository<T> where T : BaseEntity
 
     Task<bool> AnyAsync(Expression<Func<T, bool>> predicate);
 
+    /// <summary>Takip edilen (değişiklikleri kaydedilebilen) sorgu; Include/ThenInclude ile ilişkili verileri yüklemek için.</summary>
+    IQueryable<T> Table { get; }
+
     /// <summary>Özel sorgular (sayfalama, gruplama vb.) için takip edilmeyen IQueryable döner.</summary>
     IQueryable<T> Query();
 
