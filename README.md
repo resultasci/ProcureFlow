@@ -101,6 +101,29 @@ erDiagram
 | **Hareket Geçmişi** | Yönetici için sistemdeki tüm değişikliklerin dökümü. Talep, sipariş, fatura ve tanım ekranlarındaki *Geçmiş* düğmesi tek kaydın zaman çizelgesini (kalemleri ve imzalarıyla) açar. |
 | **Belgeler (PDF)** | Sipariş formu, fatura dökümü ve teklif karşılaştırma raporu imza alanlarıyla yazdırılır ya da PDF'e aktarılır (Ctrl+P). |
 | **Profilim** | Hesap bilgileri ve parola değiştirme. |
+| **Excel'den Al** | Ürün ve tedarikçi listeleri Excel (.xlsx) veya CSV dosyasından toplu yüklenir. Önce önizleme gösterilir (eklenecek / güncellenecek / hatalı satırlar), onaylanınca tek işlemde kaydedilir. Eşleştirme ürün kodu ya da vergi numarasıyla yapılır; boş şablon indirilebilir. |
+| **Belge ekleri** | Talep, teklif, sipariş ve faturaya dosya (ör. tedarikçinin PDF teklifi, irsaliye) eklenir; sürükle-bırak desteklenir. Çalıştırılabilir dosyalar engellenir, sınır 10 MB'tır. |
+| **Yapay Zekaya Sor** | Başlık çubuğundan doğal dille soru sorulur (*"Bu yıl en çok hangi tedarikçiye ödeme yaptık?"*). Ayrıntılar aşağıda. |
+| **Yedekleme** | Yönetici tek tıkla veritabanı yedeği alır (`Belgeler\ProcureFlow\Yedekler`). |
+| **E-posta bildirimleri** | Talep onaya gönderildiğinde onaylayıcıya, onaylanınca/reddedilince talep sahibine e-posta gider (isteğe bağlı, varsayılan kapalı). |
+| **Parola sıfırlama** | Parolasını unutan personele yönetici geçici parola verir; kullanıcı ilk girişte yeni parola belirlemek zorundadır. |
+
+### Roller ve yetkiler
+
+Yetki kontrolleri yalnızca arayüzde değil, iş katmanında da yapılır; yetkisiz bir işlem servis seviyesinde reddedilir.
+
+| İşlem | Personel | Departman Yöneticisi | Satın Alma Uzmanı | Yönetici |
+|---|:-:|:-:|:-:|:-:|
+| Talep oluşturma | ✓ | ✓ | ✓ | ✓ |
+| Talep onaylama | | kendi departmanı | | ✓ |
+| Teklif, sipariş, fatura | | | ✓ | ✓ |
+| Ürün, kategori, tedarikçi tanımları ve Excel'den alma | | | ✓ | ✓ |
+| Departman, personel, parola sıfırlama | | | | ✓ |
+| Bütçe, hareket geçmişi, yedekleme | | | | ✓ |
+
+### Aynı kaydı iki kişi düzenlerse
+
+Her tabloda bir sürüm sütunu (`rowversion`) vardır. İki kullanıcı aynı talebi aynı anda açıp kaydederse ikinci kayıt sessizce birincinin üzerine yazmaz; kullanıcıya *"Bu kayıt siz düzenlerken başka biri tarafından değiştirildi"* uyarısı gösterilir ve liste en güncel hâliyle yenilenir.
 
 ## Yapay Zeka Özellikleri (Google Gemini)
 
@@ -110,6 +133,7 @@ erDiagram
 | Satın Alma Talebi | **Yapay Zeka ile Doldur:** Serbest metinle anlatılan ihtiyaçtan (ör. *"4 yeni yazılımcı için dizüstü ve monitör"*) katalogdaki ürünlerle talep kalemleri üretir. |
 | Tedarikçiler | **Risk Analizi:** Teklif kazanma oranı, rakiplere göre fiyat farkı, geciken siparişler ve fatura geçmişine göre risk değerlendirmesi yapar. |
 | Gösterge Paneli | **Yönetici Özeti:** Harcama eğilimi, bütçe kullanımı ve kritik stoklardan yönetime kısa durum raporu çıkarır. |
+| Başlık çubuğu | **Yapay Zekaya Sor:** Serbest soru sorulur. Model önce izinli sorgu listesinden hangi verilerin gerektiğini seçer (ör. `tedarikci_harcama`, `departman_butce`), uygulama bu sorguları kendisi çalıştırır, model de yalnızca bu verilere dayanarak cevap verir. Cevabın altında *Kullanılan veriler* listelenir. |
 
 Tasarım ilkeleri:
 
@@ -117,6 +141,7 @@ Tasarım ilkeleri:
 - **Uydurmaya karşı doğrulama:** Talep önerileri JSON olarak alınır; katalogda bulunmayan ürün kodları ayıklanır.
 - **Veri gizliliği:** Modele personel adı, kullanıcı adı, e-posta veya telefon gönderilmez; yalnızca işle ilgili özet veriler gönderilir.
 - **Anahtar güvenliği:** API anahtarı repoda yer almaz (bkz. Kurulum); istekte URL yerine HTTP başlığında gönderilir.
+- **SQL üretilmez:** *Yapay Zekaya Sor* modelin yazdığı sorguyu çalıştırmaz; yalnızca önceden tanımlı, kullanıcının rolüne göre süzülmüş sorgulardan seçim yapar. Personel kendi departmanının verisinden fazlasını göremez.
 - **Karar desteği:** Çıktılar öneri niteliğindedir; onay, kabul ve ret kararları her zaman kullanıcıdadır.
 
 ## Demo Kullanıcıları
@@ -134,7 +159,9 @@ Tasarım ilkeleri:
 
 ## Testler
 
-94 birim/entegrasyon testi: belge hesaplamaları, doğrulama kuralları, parola özeti, numaralandırma, onay akışı ve çok seviyeli onay zinciri, bütçe raporu ve eşikleri, hareket geçmişi, bildirimler, tedarikçi performans puanı, uçtan uca satın alma süreci ve yapay zeka katmanı (sahte HTTP yanıtlarıyla, gerçek API çağrılmadan).
+124 birim/entegrasyon testi: belge hesaplamaları, doğrulama kuralları, parola özeti, numaralandırma, onay akışı ve çok seviyeli onay zinciri, bütçe raporu ve eşikleri, hareket geçmişi, bildirimler, tedarikçi performans puanı, uçtan uca satın alma süreci, eşzamanlı düzenleme çakışması, Excel'den alma, rol yetkileri, parola sıfırlama, belge ekleri, e-posta bildirimleri ve yapay zeka katmanı (sahte HTTP yanıtlarıyla, gerçek API çağrılmadan).
+
+Testlerin çoğu bellek içi veritabanında çalışır. `Integration/SqlServerTests` ise gerçek SQL Server LocalDB üzerinde geçici bir veritabanı oluşturup migration'ları, sürüm sütununu ve yedeklemeyi dener, sonra veritabanını siler. LocalDB kurulu değilse bu testler atlanır.
 
 ```powershell
 dotnet test
@@ -190,17 +217,58 @@ dotnet test
 
    İlk açılışta veritabanı migration'larla otomatik oluşturulur ve demo verisi yüklenir. Demo kullanıcılarıyla giriş yapabilirsiniz.
 
-6. **Testleri çalıştırın** (veritabanı gerektirmez; bellek içi veritabanı kullanılır):
+6. **Testleri çalıştırın** (çoğu bellek içi veritabanı kullanır; SQL Server testleri LocalDB yoksa atlanır):
 
    ```powershell
    dotnet test
    ```
 
+### Başka bir bilgisayara kurulum (paket)
+
+Kaynak koddan derlemeden çalıştırmak için tek bir zip paketi hazırlanabilir:
+
+```powershell
+.\publish.ps1
+```
+
+Komut testleri çalıştırır ve `artifacts\ProcureFlow-win-x64.zip` dosyasını üretir. Paket .NET kurulu olmayan bilgisayarda da çalışır. Gizli bilgi içerebilecek `appsettings.json` pakete **konmaz**.
+
+Hedef bilgisayarda zip'i bir klasöre açıp `ProcureFlow.WinUI.exe`'yi çalıştırın. Veritabanına ulaşılamazsa **Veritabanı Kurulumu** ekranı açılır:
+
+- LocalDB veya SQL Server (sunucu adı, Windows ya da SQL kimlik doğrulaması) seçilir.
+- *Bağlantıyı Test Et* ile bağlantı denenir.
+- *Kaydet ve Devam Et* ile ayar `%LOCALAPPDATA%\ProcureFlow\appsettings.json` dosyasına yazılır; veritabanı ilk açılışta otomatik oluşturulur.
+
+> Not: DevExpress deneme lisansı paketin başkalarına dağıtılmasına izin vermez. Paketi dağıtmak için lisanslı DevExpress kurulumuyla derlenmesi gerekir.
+
+### Yapılandırma
+
+Ayarlar şu sırayla okunur (sonraki öncekini ezer): uygulama klasöründeki `appsettings.json` → `%LOCALAPPDATA%\ProcureFlow\appsettings.json` → `PROCUREFLOW_` ile başlayan ortam değişkenleri (`:` yerine `__` yazılır).
+
+| Bölüm | Alan | Açıklama |
+|---|---|---|
+| `ConnectionStrings` | `ProcureFlow` | SQL Server bağlantı dizesi |
+| `App` | `SeedDemoData` | Boş veritabanına demo verisi yüklensin mi |
+| `Ai` | `Model`, `ApiKey` | Gemini model adı ve anahtar (`PROCUREFLOW_Ai__ApiKey`) |
+| `Email` | `Enabled`, `Host`, `Port`, `UseSsl`, `UserName`, `Password`, `FromAddress`, `FromName` | SMTP ayarları. Varsayılan kapalıdır. Parolayı dosyaya yazmak yerine `PROCUREFLOW_Email__Password` ortam değişkeni önerilir. Gönderim arka planda yapılır; hata olursa iş akışı durmaz, ayrıntı `%LOCALAPPDATA%\ProcureFlow\email.log` dosyasına yazılır. |
+
+### Yedekleme ve geri yükleme
+
+Yönetici **Organizasyon → Yedekleme** ekranından *Şimdi Yedekle* ile yedek alır. Yedekler `Belgeler\ProcureFlow\Yedekler` klasörüne tarih-saat adlı `.bak` dosyası olarak kaydedilir (`COPY_ONLY`, mevcut yedek zincirini bozmaz). Haftada en az bir kez yedek alınması ve dosyanın başka bir diske kopyalanması önerilir.
+
+Geri yüklemek için uygulamayı kapatıp şu komutu çalıştırın (dosya adını kendi yedeğinizle değiştirin):
+
+```powershell
+sqlcmd -S "(localdb)\MSSQLLocalDB" -Q "RESTORE DATABASE ProcureFlowDb FROM DISK = N'C:\Users\<kullanıcı>\Documents\ProcureFlow\Yedekler\ProcureFlowDb_20261208_153000.bak' WITH REPLACE"
+```
+
+SQL Server Express kullanıyorsanız `-S ".\SQLEXPRESS"` yazın. SQL Server Management Studio'da *Databases → Restore Database* menüsü de kullanılabilir.
+
 ### Sorun Giderme
 
 | Belirti | Çözüm |
 |---|---|
-| *Veritabanına bağlanılamadı* | `sqllocaldb info` ile LocalDB'nin kurulu olduğunu kontrol edin; Express kullanıyorsanız bağlantı dizesini güncelleyin. |
+| *Veritabanına bağlanılamadı* | Açılan kurulum ekranından sunucuyu seçip *Bağlantıyı Test Et* deyin. `sqllocaldb info` ile LocalDB'nin kurulu olduğunu kontrol edin; Express kullanıyorsanız bağlantı dizesini güncelleyin. |
 | DevExpress paketleri bulunamıyor | DevExpress 26.1 kurulumunu yapın; NuGet kaynaklarında *DevExpress 26.1 Local* görünmelidir (`dotnet nuget list source`). |
 | *API anahtarı geçersiz* / *Model bulunamadı* | `Ai:ApiKey` değerini ve `Ai:Model` değerinin AI Studio'daki güncel model adlarından biri olduğunu kontrol edin. |
 | Beklenmeyen hata | Ayrıntılar `%LOCALAPPDATA%\ProcureFlow\logs` klasörüne yazılır. |
@@ -238,5 +306,13 @@ dotnet test
 | **Bütçe yönetimi** — kullanım çubukları, dağılım ve birikimli harcama-bütçe grafiği | **Tedarikçi performansı** — otomatik puan, A–D notu, sipariş geçmişi, radar profil |
 | ![Kayıt geçmişi](docs/screenshots/15-kayit-gecmisi.png) | ![Koyu tema bütçe](docs/screenshots/18-koyu-tema-butce.png) |
 | **Kayıt zaman çizelgesi** — talebin ve imzalarının geçmişi | **Koyu tema** — grafikler ve durum renkleri temaya uyar |
-| ![Profil](docs/screenshots/12-profil.png) | |
-| **Profilim** — hesap bilgileri ve parola değiştirme | |
+| ![Profil](docs/screenshots/12-profil.png) | ![Excel'den alma](docs/screenshots/19-excel-ice-aktarma.png) |
+| **Profilim** — hesap bilgileri ve parola değiştirme | **Excel'den alma** — önizleme: eklenecek, güncellenecek ve hatalı satırlar |
+| ![Belge ekleri](docs/screenshots/20-belge-ekleri.png) | ![Yedekleme](docs/screenshots/21-yedekleme.png) |
+| **Belge ekleri** — sürükle-bırak ile dosya ekleme, açma, kaydetme | **Yedekleme** — tek tıkla yedek, önceki yedeklerin listesi |
+| ![Parola sıfırlama](docs/screenshots/22-personel-parola-sifirlama.png) | ![Zorunlu parola değişimi](docs/screenshots/26-zorunlu-parola.png) |
+| **Parola sıfırlama** — yönetici geçici parola verir | **Zorunlu parola değişimi** — geçici parolayla girişte yeni parola istenir |
+| ![Yapay zekaya sor](docs/screenshots/23-yapay-zekaya-sor.png) | ![Yapay zeka cevabı](docs/screenshots/24-yapay-zeka-cevap.png) |
+| **Yapay Zekaya Sor** — doğal dille soru, örnek sorular | **Cevap** — gerçek verilere dayanır, kullanılan veriler listelenir |
+| ![Veritabanı kurulumu](docs/screenshots/25-veritabani-kurulumu.png) | |
+| **Veritabanı kurulumu** — ilk açılışta bağlantı ayarı ve testi | |
