@@ -189,6 +189,7 @@ public class MainForm : FluentDesignForm
         {
             var analysis = Group("Analiz");
             analysis.Elements.Add(Item<BudgetModule>("Bütçe Yönetimi", Icons.Budget));
+            if (isBuyer) analysis.Elements.Add(Item<SupplierScorecardModule>("Tedarikçi Performansı", Icons.Scorecard));
             _menu.Elements.Add(analysis);
         }
 
@@ -304,6 +305,7 @@ public class MainForm : FluentDesignForm
             ProcureFlow.Business.Notifications.NotificationTarget.PurchaseOrders => typeof(PurchaseOrdersModule),
             ProcureFlow.Business.Notifications.NotificationTarget.Invoices => typeof(InvoicesModule),
             ProcureFlow.Business.Notifications.NotificationTarget.Budgets => typeof(BudgetModule),
+            ProcureFlow.Business.Notifications.NotificationTarget.Suppliers => typeof(SupplierScorecardModule),
             _ => typeof(ProductsModule)
         };
         OpenModule(moduleType);

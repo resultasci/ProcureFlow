@@ -45,7 +45,7 @@ public class BudgetModule : ModuleBase
         _year.Properties.TextEditStyle = DevExpress.XtraEditors.Controls.TextEditStyles.DisableTextEditor;
         _year.Properties.Items.AddRange(new object[] { thisYear, thisYear - 1, thisYear - 2 });
         _year.SelectedIndex = 0;
-        _year.Width = 90;
+        _year.Width = 110;
         _year.SelectedIndexChanged += async (_, _) => await RunAsync(LoadDataAsync);
         AddToolbarControl(_year);
 

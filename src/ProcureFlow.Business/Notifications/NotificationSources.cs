@@ -215,3 +215,26 @@ public sealed class BudgetThresholdSource : NotificationSourceBase
             .ToList();
     }
 }
+
+/// <summary>Son 12 ayda performans notu D'ye (puan &lt; 2,5) düşen tedarikçiler; satın alma birimine.</summary>
+public sealed class LowSupplierPerformanceSource : NotificationSourceBase
+{
+    private readonly SupplierPerformanceService _performance;
+
+    public LowSupplierPerformanceSource(ProcureFlowDbContext db, IDateTimeProvider clock, SupplierPerformanceService performance)
+        : base(db, clock) => _performance = performance;
+
+    public override bool AppliesTo(Employee user) => IsBuyer(user);
+
+    public override async Task<IReadOnlyList<Notification>> GetAsync(Employee user, CancellationToken cancellationToken = default)
+    {
+        var scores = await _performance.GetScorecardAsync(Today.AddMonths(-12));
+        return scores
+            .Where(s => s.Score is < 2.5m)
+            .Select(s => new Notification(
+                $"{s.Supplier} performansı düşük (not {s.Grade})",
+                $"Zamanında teslim %{s.OnTimeRate:N0} · iptal %{s.CancelRate:N0} · hesaplanan puan {s.Score:N1}",
+                NotificationSeverity.Warning, NotificationTarget.Suppliers, s.SupplierId, null))
+            .ToList();
+    }
+}

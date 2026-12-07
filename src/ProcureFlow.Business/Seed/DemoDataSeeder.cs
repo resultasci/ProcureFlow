@@ -283,8 +283,24 @@ public sealed class DemoDataSeeder
         winner.Status = QuotationStatus.KabulEdildi;
 
         var orderDate = winner.DocumentDate.AddDays(1);
+
+        // Ara sıra: önce düşük puanlı tedarikçiye verilen sipariş iptal edilip kazanan teklife geçilmiş.
+        var shaky = quotations.FirstOrDefault(q => q != winner && q.Supplier.Rating < 4.0m);
+        if (shaky is not null && _random.NextDouble() < 0.5)
+        {
+            var cancelled = CreateOrderFromQuotation(shaky, winner.DocumentDate);
+            cancelled.Status = OrderStatus.IptalEdildi;
+            cancelled.Notes = "Tedarikçi teslim tarihini karşılayamadı; sipariş iptal edilip diğer teklife geçildi.";
+        }
+
         var order = CreateOrderFromQuotation(winner, orderDate);
         order.Status = OrderStatus.TeslimAlindi;
+        // Teslim zamanı tedarikçinin güvenilirliğine göre: düşük puanlılar daha sık gecikir.
+        var lateChance = (double)(5m - winner.Supplier.Rating) / 3.0;
+        order.DeliveredAt = order.ExpectedDeliveryDate!.Value
+            .AddDays(_random.NextDouble() < lateChance ? _random.Next(1, 7) : -_random.Next(0, 3))
+            .AddHours(9 + _random.Next(0, 8));
+        if (order.DeliveredAt > today) order.DeliveredAt = today.AddHours(-2);
         foreach (var item in order.Items) item.ReceivedQuantity = item.Quantity;
 
         var invoiceDate = orderDate.AddDays(winner.DeliveryDays);

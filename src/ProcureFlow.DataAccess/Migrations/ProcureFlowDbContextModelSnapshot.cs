@@ -305,6 +305,9 @@ namespace ProcureFlow.DataAccess.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
 
+                    b.Property<DateTime?>("DeliveredAt")
+                        .HasColumnType("datetime2");
+
                     b.Property<DateTime>("DocumentDate")
                         .HasColumnType("datetime2");
 

@@ -10,11 +10,13 @@ public class PurchaseOrderService
 {
     private readonly IRepository<PurchaseOrder> _orders;
     private readonly UserSession _session;
+    private readonly IDateTimeProvider _clock;
 
-    public PurchaseOrderService(IRepository<PurchaseOrder> orders, UserSession session)
+    public PurchaseOrderService(IRepository<PurchaseOrder> orders, UserSession session, IDateTimeProvider clock)
     {
         _orders = orders;
         _session = session;
+        _clock = clock;
     }
 
     public Task<List<PurchaseOrder>> GetListAsync(OrderStatus? status = null)
@@ -84,6 +86,8 @@ public class PurchaseOrderService
         }
 
         order.Status = order.IsFullyReceived ? OrderStatus.TeslimAlindi : OrderStatus.KismenTeslimAlindi;
+        if (order.IsFullyReceived)
+            order.DeliveredAt = _clock.Now;
 
         if (order.IsFullyReceived && order.PurchaseRequest is { } request && request.Status == RequestStatus.SiparisVerildi)
             PurchaseRequestService.ChangeStatus(request, RequestStatus.Tamamlandi);

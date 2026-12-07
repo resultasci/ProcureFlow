@@ -55,6 +55,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<PurchaseOrderService>();
         services.AddScoped<InvoiceService>();
         services.AddScoped<DashboardService>();
+        services.AddScoped<SupplierPerformanceService>();
 
         // Hareket geçmişi: her SaveChanges, EF Core ara katmanı tarafından AuditLogs tablosuna işlenir.
         services.AddScoped<IAuditContext, SessionAuditContext>();
@@ -69,6 +70,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<INotificationSource, ExpiringQuotationSource>();
         services.AddScoped<INotificationSource, MyRequestDecisionSource>();
         services.AddScoped<INotificationSource, BudgetThresholdSource>();
+        services.AddScoped<INotificationSource, LowSupplierPerformanceSource>();
         services.AddScoped<NotificationService>();
 
         // Yapay zeka: tek HttpClient örneği uygulama boyunca paylaşılır (soket tükenmesini önler).

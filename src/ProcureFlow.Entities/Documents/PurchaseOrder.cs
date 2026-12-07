@@ -13,6 +13,9 @@ public class PurchaseOrder : CommercialDocument<PurchaseOrderItem>
     public Quotation? Quotation { get; set; }
 
     public DateTime? ExpectedDeliveryDate { get; set; }
+
+    /// <summary>Siparişin tamamının teslim alındığı an (tedarikçi performansı için).</summary>
+    public DateTime? DeliveredAt { get; set; }
     public OrderStatus Status { get; set; } = OrderStatus.Olusturuldu;
 
     public ICollection<Invoice> Invoices { get; set; } = new List<Invoice>();
