@@ -36,78 +36,76 @@ public sealed class DatabaseSetupForm : XtraForm
         StartPosition = FormStartPosition.CenterScreen;
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MinimizeBox = MaximizeBox = false;
-        ClientSize = new Size(600, 560);
+        ClientSize = new Size(640, 800);
         IconOptions.SvgImage = Icons.Get(Icons.Order);
 
         var current = TryParse(currentConnectionString);
-        var y = 16;
-        var title = new LabelControl { Text = "Veritabanı bağlantısı kurulamadı", Location = new Point(20, y) };
-        title.Appearance.Font = new Font("Segoe UI Semibold", 13f);
-        y += 34;
 
+        var title = new LabelControl { Text = "Veritabanı bağlantısı kurulamadı", AutoSizeMode = LabelAutoSizeMode.Vertical };
+        title.Appearance.Font = new Font("Segoe UI Semibold", 13f);
         var why = new LabelControl
         {
-            AutoSizeMode = LabelAutoSizeMode.None, Location = new Point(20, y), Size = new Size(560, 74), AllowHtmlString = true,
+            AutoSizeMode = LabelAutoSizeMode.Vertical, AllowHtmlString = true,
             Text = Explain(error, current?.DataSource) +
-                   $"<br><color={Hex(StatusColors.Muted)}>Ayrıntı: {System.Net.WebUtility.HtmlEncode(Shorten(error?.Message))}</color>"
+                   $"<br><br><color={Hex(StatusColors.Muted)}>Ayrıntı: {System.Net.WebUtility.HtmlEncode(Shorten(error?.Message))}</color>"
         };
         why.Appearance.TextOptions.WordWrap = DevExpress.Utils.WordWrap.Wrap;
-        y += 82;
 
-        _mode.Location = new Point(20, y);
-        _mode.Size = new Size(560, 52);
-        _mode.Properties.Items.Add(new DevExpress.XtraEditors.Controls.RadioGroupItem(0, "Bu bilgisayardaki LocalDB (tek kullanıcı, kurulum gerektirmez — önerilen)"));
-        _mode.Properties.Items.Add(new DevExpress.XtraEditors.Controls.RadioGroupItem(1, "SQL Server sunucusu (birden fazla kişi aynı veriyi kullanacaksa)"));
+        _mode.Properties.Items.Add(new DevExpress.XtraEditors.Controls.RadioGroupItem(0, "Bu bilgisayardaki LocalDB — tek kullanıcı, önerilen"));
+        _mode.Properties.Items.Add(new DevExpress.XtraEditors.Controls.RadioGroupItem(1, "SQL Server sunucusu — birden fazla kişi aynı veriyi kullanacaksa"));
         _mode.Properties.Columns = 1;
         _mode.SelectedIndex = current is null || current.DataSource.StartsWith("(localdb)", StringComparison.OrdinalIgnoreCase) ? 0 : 1;
-        y += 62;
 
-        LabelControl Caption(string text, int top) => new() { Text = text, Location = new Point(20, top + 4) };
-        _server.Location = new Point(170, y); _server.Width = 410;
         _server.Properties.NullValuePrompt = @"ör. SUNUCU\SQLEXPRESS veya 192.168.1.10";
         _server.Text = current?.DataSource ?? LocalDbServer;
-        var serverCaption = Caption("Sunucu", y);
-        y += 34;
-        _database.Location = new Point(170, y); _database.Width = 410;
         _database.Text = string.IsNullOrWhiteSpace(current?.InitialCatalog) ? "ProcureFlowDb" : current.InitialCatalog;
-        var dbCaption = Caption("Veritabanı adı", y);
-        y += 34;
-        _windowsAuth.Location = new Point(168, y); _windowsAuth.Width = 300;
         _windowsAuth.Checked = current?.IntegratedSecurity ?? true;
-        y += 30;
-        _user.Location = new Point(170, y); _user.Width = 200;
         _user.Text = current?.UserID ?? "";
-        var userCaption = Caption("Kullanıcı adı", y);
-        y += 34;
-        _password.Location = new Point(170, y); _password.Width = 200;
         _password.Properties.UseSystemPasswordChar = true;
-        var passCaption = Caption("Parola", y);
-        y += 40;
-        _demo.Location = new Point(18, y); _demo.Width = 400;
-        y += 34;
-
-        _result.AutoSizeMode = LabelAutoSizeMode.None;
-        _result.Location = new Point(20, y);
-        _result.Size = new Size(560, 40);
+        _result.AutoSizeMode = LabelAutoSizeMode.Vertical;
         _result.Appearance.TextOptions.WordWrap = DevExpress.Utils.WordWrap.Wrap;
 
-        var download = new HyperlinkLabelControl { Text = "LocalDB yüklü değil mi? İndirme ve kurulum sayfası", Location = new Point(20, ClientSize.Height - 82), Cursor = Cursors.Hand };
+        var download = new HyperlinkLabelControl { Text = "LocalDB yüklü değil mi? İndirme ve kurulum sayfası", Cursor = Cursors.Hand };
         download.HyperlinkClick += (_, _) => System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(LocalDbDownloadUrl) { UseShellExecute = true });
 
-        var test = new SimpleButton { Text = "Bağlantıyı Test Et", Size = new Size(160, 34), Location = new Point(20, ClientSize.Height - 50) };
-        test.ImageOptions.SvgImage = Icons.Get(Icons.Refresh);
-        test.ImageOptions.SvgImageSize = new Size(16, 16);
-        test.Click += async (_, _) => await TestAsync();
-        var save = new SimpleButton { Text = "Kaydet ve Başlat", Size = new Size(160, 34), Location = new Point(ClientSize.Width - 290, ClientSize.Height - 50) };
+        // Yerleşim LayoutControl ile: yazı tipi ve ekran ölçeği ne olursa olsun alanlar çakışmaz.
+        var layout = new DevExpress.XtraLayout.LayoutControl { Dock = DockStyle.Fill };
+        layout.BeginUpdate();
+        void Plain(Control c) => layout.Root.AddItem(string.Empty, c).TextVisible = false;
+        Plain(title);
+        Plain(why);
+        var connection = layout.Root.AddGroup("Bağlantı");
+        connection.AddItem(string.Empty, _mode).TextVisible = false;
+        connection.AddItem("Sunucu", _server);
+        connection.AddItem("Veritabanı adı", _database);
+        connection.AddItem(string.Empty, _windowsAuth).TextVisible = false;
+        connection.AddItem("Kullanıcı adı", _user);
+        connection.AddItem("Parola", _password);
+        Plain(_demo);
+        Plain(_result);
+        Plain(download);
+        layout.Root.AddItem(new DevExpress.XtraLayout.EmptySpaceItem());
+        layout.EndUpdate();
+
+        var buttons = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 54, FlowDirection = FlowDirection.RightToLeft, Padding = new Padding(10, 8, 10, 8) };
+        SimpleButton Button(string text, string icon, int width)
+        {
+            var b = new SimpleButton { Text = text, Size = new Size(width, 34), Margin = new Padding(6, 0, 0, 0) };
+            if (icon.Length > 0) { b.ImageOptions.SvgImage = Icons.Get(icon); b.ImageOptions.SvgImageSize = new Size(16, 16); }
+            buttons.Controls.Add(b);
+            return b;
+        }
+        var exit = Button("Çıkış", "", 100);
+        exit.DialogResult = DialogResult.Cancel;
+        var save = Button("Kaydet ve Başlat", Icons.Approve, 190);
         save.Appearance.FontStyleDelta = FontStyle.Bold;
-        save.ImageOptions.SvgImage = Icons.Get(Icons.Approve);
-        save.ImageOptions.SvgImageSize = new Size(16, 16);
         save.Click += async (_, _) => await SaveAsync();
-        var exit = new SimpleButton { Text = "Çıkış", Size = new Size(110, 34), Location = new Point(ClientSize.Width - 122, ClientSize.Height - 50), DialogResult = DialogResult.Cancel };
+        var test = Button("Bağlantıyı Test Et", Icons.Refresh, 190);
+        test.Click += async (_, _) => await TestAsync();
         CancelButton = exit;
 
-        Controls.AddRange([title, why, _mode, serverCaption, _server, dbCaption, _database, _windowsAuth, userCaption, _user,
-            passCaption, _password, _demo, _result, download, test, save, exit]);
+        Controls.Add(layout);
+        Controls.Add(buttons);
 
         _mode.SelectedIndexChanged += (_, _) =>
         {

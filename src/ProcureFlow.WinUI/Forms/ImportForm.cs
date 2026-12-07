@@ -57,32 +57,40 @@ public sealed class ImportForm : XtraForm
 
     private Control BuildHeader()
     {
-        var panel = new PanelControl { Dock = DockStyle.Top, Height = 92, BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder };
+        var panel = new PanelControl { Dock = DockStyle.Top, Height = 104, BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder };
         var required = string.Join(", ", _columns.Where(c => c.Required).Select(c => c.Header));
         var steps = new LabelControl
         {
             AutoSizeMode = LabelAutoSizeMode.None,
             Location = new Point(14, 10),
-            Size = new Size(1040, 36),
+            Size = new Size(1040, 22),
             Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right,
             AllowHtmlString = true,
             Text = $"<b>1.</b> Boş şablonu indirip doldurun (zorunlu sütunlar: <b>{required}</b>)   " +
-                   $"<b>2.</b> Dosyayı seçin   <b>3.</b> Önizlemeyi kontrol edip içe aktarın.<br>" +
-                   $"<color={Hex(StatusColors.Muted)}>{_keyCaption} sistemde varsa kayıt güncellenir, yoksa eklenir. Boş bırakılan isteğe bağlı hücreler mevcut değeri değiştirmez.</color>"
+                   $"<b>2.</b> Dosyayı seçin   <b>3.</b> Önizlemeyi kontrol edip içe aktarın."
         };
-        panel.Controls.Add(steps);
+        var hint = new LabelControl
+        {
+            AutoSizeMode = LabelAutoSizeMode.None,
+            Location = new Point(14, 34),
+            Size = new Size(1040, 22),
+            Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right,
+            Text = $"{_keyCaption} sistemde varsa kayıt güncellenir, yoksa eklenir. Boş bırakılan isteğe bağlı hücreler mevcut değeri değiştirmez."
+        };
+        hint.Appearance.ForeColor = StatusColors.Muted;
+        panel.Controls.AddRange([steps, hint]);
 
-        var template = new SimpleButton { Text = "Boş Şablon İndir", Location = new Point(14, 52), Size = new Size(150, 30) };
+        var template = new SimpleButton { Text = "Boş Şablon İndir", Location = new Point(14, 62), Size = new Size(180, 30) };
         template.ImageOptions.SvgImage = Icons.Get(Icons.Excel);
         template.ImageOptions.SvgImageSize = new Size(16, 16);
         template.Click += async (_, _) => await SafeAsync(DownloadTemplateAsync);
 
-        var choose = new SimpleButton { Text = "Dosya Seç…", Location = new Point(172, 52), Size = new Size(130, 30) };
+        var choose = new SimpleButton { Text = "Dosya Seç…", Location = new Point(202, 62), Size = new Size(140, 30) };
         choose.ImageOptions.SvgImage = Icons.Get(Icons.Import);
         choose.ImageOptions.SvgImageSize = new Size(16, 16);
         choose.Click += async (_, _) => await SafeAsync(ChooseFileAsync);
 
-        _file.Location = new Point(316, 59);
+        _file.Location = new Point(356, 69);
         _file.Appearance.ForeColor = StatusColors.Muted;
         _file.Text = "Dosya seçilmedi";
 
@@ -98,9 +106,9 @@ public sealed class ImportForm : XtraForm
 
         var close = new SimpleButton { Text = "Kapat", Size = new Size(100, 32), Anchor = AnchorStyles.Right | AnchorStyles.Top, DialogResult = DialogResult.Cancel };
         close.Location = new Point(panel.Width - 114, 10);
-        _apply.Size = new Size(200, 32);
+        _apply.Size = new Size(220, 32);
         _apply.Anchor = AnchorStyles.Right | AnchorStyles.Top;
-        _apply.Location = new Point(panel.Width - 322, 10);
+        _apply.Location = new Point(panel.Width - 342, 10);
         _apply.Appearance.FontStyleDelta = FontStyle.Bold;
         _apply.ImageOptions.SvgImage = Icons.Get(Icons.Approve);
         _apply.ImageOptions.SvgImageSize = new Size(16, 16);
@@ -117,7 +125,7 @@ public sealed class ImportForm : XtraForm
         _view.Number(nameof(ImportRow.RowNumber), "Satır", "n0", 60);
         _view.Text(nameof(ImportRow.Key), _keyCaption, 120);
         _view.Text(nameof(ImportRow.Name), "Ad", 240);
-        var action = _view.Text(nameof(ImportRow.ActionText), "Sonuç", 120);
+        var action = _view.Text(nameof(ImportRow.ActionText), "Sonuç", 150);
         var message = _view.Text(nameof(ImportRow.Message), "Ayrıntı", 480);
         var memo = new DevExpress.XtraEditors.Repository.RepositoryItemMemoEdit { WordWrap = true };
         _grid.RepositoryItems.Add(memo);

@@ -26,7 +26,7 @@ public sealed class AttachmentsForm : XtraForm
         StartPosition = FormStartPosition.CenterParent;
         ShowInTaskbar = false;
         MinimizeBox = false;
-        Size = new Size(860, 460);
+        Size = new Size(960, 480);
         IconOptions.SvgImage = Icons.Get(Icons.Attach);
 
         (_grid, _view) = GridSetup.CreateReadOnlyGrid(showFindPanel: false,
@@ -35,7 +35,7 @@ public sealed class AttachmentsForm : XtraForm
         _view.Text(nameof(AttachmentInfo.SizeText), "Boyut", 80);
         _view.Text(nameof(AttachmentInfo.Note), "Not", 160);
         _view.Text(nameof(AttachmentInfo.UploadedBy), "Ekleyen", 140);
-        var date = _view.Date(nameof(AttachmentInfo.UploadedAt), "Tarih", 120);
+        var date = _view.Date(nameof(AttachmentInfo.UploadedAt), "Tarih", 140);
         date.DisplayFormat.FormatString = "dd.MM.yyyy HH:mm";
         _view.DoubleClick += async (_, _) => await SafeAsync(OpenAsync);
         _view.FocusedRowChanged += (_, _) => UpdateButtons();
@@ -53,10 +53,10 @@ public sealed class AttachmentsForm : XtraForm
             x += width + 8;
             return b;
         }
-        Button("Dosya Ekle", Icons.Attach, AddAsync, 120).Appearance.FontStyleDelta = FontStyle.Bold;
-        _open = Button("Aç", Icons.Open, OpenAsync, 80);
-        _saveAs = Button("Farklı Kaydet", Icons.Save, SaveAsAsync, 120);
-        _delete = Button("Kaldır", Icons.Delete, DeleteAsync, 90);
+        Button("Dosya Ekle", Icons.Attach, AddAsync, 140).Appearance.FontStyleDelta = FontStyle.Bold;
+        _open = Button("Aç", Icons.Open, OpenAsync, 90);
+        _saveAs = Button("Farklı Kaydet", Icons.Save, SaveAsAsync, 150);
+        _delete = Button("Kaldır", Icons.Delete, DeleteAsync, 100);
         var limit = new LabelControl { Text = $"En fazla {DocumentAttachment.MaxSizeBytes / 1024 / 1024} MB · çalıştırılabilir dosyalar kabul edilmez", Location = new Point(x + 8, 17) };
         limit.Appearance.ForeColor = StatusColors.Muted;
         bar.Controls.Add(limit);
