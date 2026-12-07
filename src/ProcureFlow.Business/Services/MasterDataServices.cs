@@ -3,6 +3,7 @@ using ProcureFlow.Business.Common;
 using ProcureFlow.Business.Security;
 using ProcureFlow.Business.Validation;
 using ProcureFlow.DataAccess.Repositories;
+using ProcureFlow.Entities.Enums;
 using ProcureFlow.Entities.Catalog;
 using ProcureFlow.Entities.Organization;
 using ProcureFlow.Entities.Requests;
@@ -14,8 +15,16 @@ public class DepartmentService : CrudService<Department>
 {
     private readonly IRepository<Employee> _employees;
 
-    public DepartmentService(IRepository<Department> repository, IRepository<Employee> employees)
-        : base(repository, new DepartmentValidator()) => _employees = employees;
+    public DepartmentService(IRepository<Department> repository, IRepository<Employee> employees, UserSession session)
+        : base(repository, new DepartmentValidator())
+    {
+        _employees = employees;
+        _session = session;
+    }
+
+    private readonly UserSession _session;
+    public override bool CanModify => _session.IsInRole(UserRole.Yonetici);
+    protected override void EnsureCanModify(Department d) => _session.RequireRole(UserRole.Yonetici);
 
     protected override string EntityDisplayName => "Departman";
 
@@ -42,8 +51,16 @@ public class CategoryService : CrudService<Category>
 {
     private readonly IRepository<Product> _products;
 
-    public CategoryService(IRepository<Category> repository, IRepository<Product> products)
-        : base(repository, new CategoryValidator()) => _products = products;
+    public CategoryService(IRepository<Category> repository, IRepository<Product> products, UserSession session)
+        : base(repository, new CategoryValidator())
+    {
+        _products = products;
+        _session = session;
+    }
+
+    private readonly UserSession _session;
+    public override bool CanModify => MasterDataRoles.CanEditCatalog(_session);
+    protected override void EnsureCanModify(Category c) => MasterDataRoles.RequireCatalogEditor(_session);
 
     protected override string EntityDisplayName => "Kategori";
 
@@ -70,8 +87,16 @@ public class ProductService : CrudService<Product>
 {
     private readonly IRepository<PurchaseRequestItem> _requestItems;
 
-    public ProductService(IRepository<Product> repository, IRepository<PurchaseRequestItem> requestItems)
-        : base(repository, new ProductValidator()) => _requestItems = requestItems;
+    public ProductService(IRepository<Product> repository, IRepository<PurchaseRequestItem> requestItems, UserSession session)
+        : base(repository, new ProductValidator())
+    {
+        _requestItems = requestItems;
+        _session = session;
+    }
+
+    private readonly UserSession _session;
+    public override bool CanModify => MasterDataRoles.CanEditCatalog(_session);
+    protected override void EnsureCanModify(Product p) => MasterDataRoles.RequireCatalogEditor(_session);
 
     protected override string EntityDisplayName => "Ürün";
 
@@ -105,8 +130,16 @@ public class SupplierService : CrudService<Supplier>
 {
     private readonly IRepository<Category> _categories;
 
-    public SupplierService(IRepository<Supplier> repository, IRepository<Category> categories)
-        : base(repository, new SupplierValidator()) => _categories = categories;
+    public SupplierService(IRepository<Supplier> repository, IRepository<Category> categories, UserSession session)
+        : base(repository, new SupplierValidator())
+    {
+        _categories = categories;
+        _session = session;
+    }
+
+    private readonly UserSession _session;
+    public override bool CanModify => MasterDataRoles.CanEditCatalog(_session);
+    protected override void EnsureCanModify(Supplier s) => MasterDataRoles.RequireCatalogEditor(_session);
 
     protected override string EntityDisplayName => "Tedarikçi";
 
@@ -123,6 +156,7 @@ public class SupplierService : CrudService<Supplier>
     /// <summary>Tedarikçinin hizmet verdiği kategorileri günceller (çoka-çok ilişki).</summary>
     public async Task SetCategoriesAsync(int supplierId, IEnumerable<int> categoryIds)
     {
+        MasterDataRoles.RequireCatalogEditor(_session);
         var supplier = await Repository.Table.Include(s => s.Categories).FirstOrDefaultAsync(s => s.Id == supplierId)
                        ?? throw new EntityNotFoundException(EntityDisplayName, supplierId);
 
@@ -152,8 +186,16 @@ public class EmployeeService : CrudService<Employee>
 
     private readonly IPasswordHasher _hasher;
 
-    public EmployeeService(IRepository<Employee> repository, IPasswordHasher hasher)
-        : base(repository, new EmployeeValidator()) => _hasher = hasher;
+    public EmployeeService(IRepository<Employee> repository, IPasswordHasher hasher, UserSession session)
+        : base(repository, new EmployeeValidator())
+    {
+        _hasher = hasher;
+        _session = session;
+    }
+
+    private readonly UserSession _session;
+    public override bool CanModify => _session.IsInRole(UserRole.Yonetici);
+    protected override void EnsureCanModify(Employee e) => _session.RequireRole(UserRole.Yonetici);
 
     protected override string EntityDisplayName => "Personel";
 
@@ -170,6 +212,8 @@ public class EmployeeService : CrudService<Employee>
 
     public async Task ChangePasswordAsync(int employeeId, string currentPassword, string newPassword)
     {
+        if (_session.RequireUser().Id != employeeId)
+            throw new BusinessRuleException("Yalnızca kendi parolanızı değiştirebilirsiniz.");
         var employee = await GetByIdAsync(employeeId);
         if (!_hasher.Verify(currentPassword, employee.PasswordHash))
             throw new BusinessRuleException("Mevcut parola hatalı.");
@@ -199,5 +243,17 @@ public class EmployeeService : CrudService<Employee>
         if (string.IsNullOrEmpty(password) || password.Length < MinPasswordLength
             || !password.Any(char.IsDigit) || !password.Any(char.IsLetter))
             throw new BusinessRuleException($"Parola en az {MinPasswordLength} karakter olmalı, harf ve rakam içermelidir.");
+    }
+}
+
+/// <summary>Ürün, kategori ve tedarikçi tanımlarını yalnızca satın alma uzmanı ve yönetici değiştirebilir.</summary>
+internal static class MasterDataRoles
+{
+    public static bool CanEditCatalog(UserSession session) => session.IsInRole(UserRole.SatinAlmaUzmani, UserRole.Yonetici);
+
+    public static void RequireCatalogEditor(UserSession session)
+    {
+        if (!CanEditCatalog(session))
+            throw new BusinessRuleException("Ürün, kategori ve tedarikçi tanımlarını yalnızca satın alma uzmanı veya yönetici değiştirebilir.");
     }
 }

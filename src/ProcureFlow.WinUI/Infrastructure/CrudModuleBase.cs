@@ -26,16 +26,21 @@ public abstract class CrudModuleBase<T, TService> : ModuleBase
         Controls.Add(Grid);
         Grid.BringToFront();
 
-        AddButton("Yeni", Icons.Add, NewAsync, shortcut: Keys.Control | Keys.N, primary: true);
-        AddButton("Düzenle", Icons.Edit, EditAsync, shortcut: Keys.F2);
-        AddButton("Sil", Icons.Delete, DeleteAsync);
+        // Yetkisi olmayan kullanıcı tanımları yalnızca görüntüler; ekleme/düzenleme/silme düğmeleri gizlenir.
+        var canModify = Service.CanModify;
+        if (canModify)
+        {
+            AddButton("Yeni", Icons.Add, NewAsync, shortcut: Keys.Control | Keys.N, primary: true);
+            AddButton("Düzenle", Icons.Edit, EditAsync, shortcut: Keys.F2);
+            AddButton("Sil", Icons.Delete, DeleteAsync);
+        }
         AddButton("Geçmiş", Icons.History, () => ActiveView.Focused<T>() is { } row ? ShowHistoryAsync(typeof(T).Name, row.Id, Caption) : Task.CompletedTask,
             "Seçili kayıtta kimin ne zaman neyi değiştirdiğini gösterir.", showOverlay: false);
         AddToolbarSeparator();
         AddButton("Yenile", Icons.Refresh, LoadDataAsync, shortcut: Keys.F5);
         AddButton("Excel'e Aktar", Icons.Excel, () => { Grid.ExportToExcel(FindForm()!, Caption); return Task.CompletedTask; });
 
-        View.DoubleClick += async (_, _) => await RunAsync(EditAsync);
+        if (canModify) View.DoubleClick += async (_, _) => await RunAsync(EditAsync);
         ConfigureColumns(View);
     }
 
@@ -95,6 +100,7 @@ public abstract class CrudModuleBase<T, TService> : ModuleBase
 
     protected async Task EditAsync()
     {
+        if (!Service.CanModify) return;
         var row = ActiveView.Focused<T>();
         if (row is null) return;
 

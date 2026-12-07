@@ -28,8 +28,15 @@ public class CrudService<T> : ICrudService<T> where T : BaseEntity
     public virtual async Task<T> GetByIdAsync(int id)
         => await Repository.GetByIdAsync(id) ?? throw new EntityNotFoundException(EntityDisplayName, id);
 
+    /// <summary>Oturumdaki kullanıcı bu kayıtları ekleyip değiştirebilir mi? Arayüz düğmeleri buna göre gösterilir.</summary>
+    public virtual bool CanModify => true;
+
+    /// <summary>Ekle/güncelle/sil öncesi yetki kontrolü; yetkisizse BusinessRuleException fırlatır.</summary>
+    protected virtual void EnsureCanModify(T entity) { }
+
     public async Task<T> AddAsync(T entity)
     {
+        EnsureCanModify(entity);
         _validator?.ValidateAndThrow(entity);
         await BeforeAddAsync(entity);
         await Repository.AddAsync(entity);
@@ -39,6 +46,7 @@ public class CrudService<T> : ICrudService<T> where T : BaseEntity
 
     public async Task<T> UpdateAsync(T entity)
     {
+        EnsureCanModify(entity);
         _validator?.ValidateAndThrow(entity);
         await BeforeUpdateAsync(entity);
         Repository.Update(entity);
@@ -49,6 +57,7 @@ public class CrudService<T> : ICrudService<T> where T : BaseEntity
     public async Task DeleteAsync(int id)
     {
         var entity = await GetByIdAsync(id);
+        EnsureCanModify(entity);
         await BeforeDeleteAsync(entity);
         Repository.Remove(entity);
         await Repository.SaveChangesAsync();
