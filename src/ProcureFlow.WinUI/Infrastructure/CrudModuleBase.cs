@@ -1,4 +1,5 @@
 using DevExpress.XtraGrid;
+using DevExpress.XtraGrid.Views.Base;
 using DevExpress.XtraGrid.Views.Grid;
 using Microsoft.EntityFrameworkCore;
 using ProcureFlow.Business.Services.Interfaces;
@@ -9,7 +10,8 @@ namespace ProcureFlow.WinUI.Infrastructure;
 
 /// <summary>
 /// Ana veri ekranlarının generic atası: liste, yeni, düzenle, sil, yenile ve Excel'e aktar.
-/// Alt sınıflar sütunları ve düzenleme penceresini tanımlar.
+/// Alt sınıflar sütunları ve düzenleme penceresini tanımlar. Liste ya da kart görünümünde çalışır;
+/// işlemler her zaman o an etkin olan görünümdeki seçili kayıt üzerinde yapılır.
 /// </summary>
 public abstract class CrudModuleBase<T, TService> : ModuleBase
     where T : BaseEntity
@@ -20,15 +22,15 @@ public abstract class CrudModuleBase<T, TService> : ModuleBase
 
     protected CrudModuleBase(IServiceProvider services) : base(services)
     {
-        (Grid, View) = GridSetup.CreateReadOnlyGrid();
+        (Grid, View) = GridSetup.CreateReadOnlyGrid(emptyText: $"Henüz {EntityName} kaydı yok. \"Yeni\" ile ilk kaydı ekleyin.");
         Controls.Add(Grid);
         Grid.BringToFront();
 
-        AddButton("Yeni", Icons.Add, NewAsync);
-        AddButton("Düzenle", Icons.Edit, EditAsync);
+        AddButton("Yeni", Icons.Add, NewAsync, shortcut: Keys.Control | Keys.N, primary: true);
+        AddButton("Düzenle", Icons.Edit, EditAsync, shortcut: Keys.F2);
         AddButton("Sil", Icons.Delete, DeleteAsync);
         AddToolbarSeparator();
-        AddButton("Yenile", Icons.Refresh, LoadDataAsync);
+        AddButton("Yenile", Icons.Refresh, LoadDataAsync, shortcut: Keys.F5);
         AddButton("Excel'e Aktar", Icons.Excel, () => { Grid.ExportToExcel(FindForm()!, Caption); return Task.CompletedTask; });
 
         View.DoubleClick += async (_, _) => await RunAsync(EditAsync);
@@ -36,6 +38,9 @@ public abstract class CrudModuleBase<T, TService> : ModuleBase
     }
 
     protected TService Service => Get<TService>();
+
+    /// <summary>O an gösterilen görünüm (liste ya da kart).</summary>
+    protected ColumnView ActiveView => (ColumnView)Grid.MainView;
 
     /// <summary>Kullanıcıya gösterilen tekil varlık adı (ör. "tedarikçi").</summary>
     protected abstract string EntityName { get; }
@@ -55,18 +60,19 @@ public abstract class CrudModuleBase<T, TService> : ModuleBase
 
     public override async Task LoadDataAsync()
     {
-        var focusedId = View.Focused<T>()?.Id;
+        var focusedId = ActiveView.Focused<T>()?.Id;
         Grid.DataSource = await LoadListAsync();
         if (focusedId is not null) FocusRow(focusedId.Value);
     }
 
     protected void FocusRow(int id)
     {
-        for (var handle = 0; handle < View.DataRowCount; handle++)
+        var view = ActiveView;
+        for (var handle = 0; handle < view.DataRowCount; handle++)
         {
-            if (View.GetRow(handle) is T row && row.Id == id)
+            if (view.GetRow(handle) is T row && row.Id == id)
             {
-                View.FocusedRowHandle = handle;
+                view.FocusedRowHandle = handle;
                 return;
             }
         }
@@ -79,18 +85,22 @@ public abstract class CrudModuleBase<T, TService> : ModuleBase
         {
             await LoadDataAsync();
             FocusRow(entity.Id);
+            Messages.Toast(FindForm(), $"Yeni {EntityName} kaydedildi.");
         }
     }
 
-    private async Task EditAsync()
+    protected async Task EditAsync()
     {
-        var row = View.Focused<T>();
+        var row = ActiveView.Focused<T>();
         if (row is null) return;
 
         // Düzenleme her zaman veritabanındaki güncel kayıt üzerinde yapılır.
         var entity = await Service.GetByIdAsync(row.Id);
         if (await ShowEditorAsync(entity, isNew: false))
+        {
             await LoadDataAsync();
+            Messages.Toast(FindForm(), "Değişiklikler kaydedildi.");
+        }
     }
 
     private async Task<bool> ShowEditorAsync(T entity, bool isNew)
@@ -119,11 +129,12 @@ public abstract class CrudModuleBase<T, TService> : ModuleBase
 
     private async Task DeleteAsync()
     {
-        var row = View.Focused<T>();
+        var row = ActiveView.Focused<T>();
         if (row is null) return;
         if (!Messages.Confirm(FindForm(), $"Seçili {EntityName} silinsin mi?\n\n{row}")) return;
 
         await Service.DeleteAsync(row.Id);
         await LoadDataAsync();
+        Messages.Toast(FindForm(), $"{row} silindi.");
     }
 }
