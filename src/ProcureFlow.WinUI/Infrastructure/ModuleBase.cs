@@ -100,10 +100,22 @@ public abstract class ModuleBase : XtraUserControl
     }
 
     /// <summary>
+    /// Ekranın tüm işlemleri bu kilit üzerinden sıraya girer. Her ekranın tek bir DbContext'i vardır ve
+    /// DbContext aynı anda iki sorguyu desteklemez; örneğin liste yüklenirken satır seçimi değişip ikinci bir
+    /// yükleme tetiklenirse, ikincisi birincinin bitmesini bekler.
+    /// </summary>
+    private readonly SemaphoreSlim _operationGate = new(1, 1);
+
+    /// <summary>
     /// İşlemi yükleme göstergesiyle çalıştırır; hataları kullanıcıya uygun mesajla gösterir.
+    /// Olay işleyicilerinden çağrılır; bir işlem içinden tekrar çağrılmamalıdır (sıra kilidi yeniden girişli değildir).
     /// </summary>
     protected async Task<bool> RunAsync(Func<Task> action, string? successMessage = null, bool showOverlay = true)
     {
+        await _operationGate.WaitAsync();
+        if (IsDisposed)
+            return false;
+
         if (showOverlay) BeginBusy();
         try
         {
@@ -118,6 +130,10 @@ public abstract class ModuleBase : XtraUserControl
             if (showOverlay) EndBusy();
             Messages.ShowError(FindForm(), ex);
             return false;
+        }
+        finally
+        {
+            _operationGate.Release();
         }
     }
 

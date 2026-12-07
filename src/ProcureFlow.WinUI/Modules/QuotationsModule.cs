@@ -67,8 +67,10 @@ public class QuotationsModule : ModuleBase
         ConfigureComparisonGrid();
 
         _summary.Dock = DockStyle.Top;
+        // Dikey otomatik boyut Padding ile birlikte ikinci satırı kesiyordu; bu yüzden Padding kullanılmaz.
         _summary.AutoSizeMode = LabelAutoSizeMode.Vertical;
-        _summary.Padding = new Padding(6);
+        _summary.Appearance.TextOptions.WordWrap = DevExpress.Utils.WordWrap.Wrap;
+        _summary.Padding = Padding.Empty;
         _summary.Appearance.Font = new Font("Segoe UI", 10f);
 
         _chart.Legend.Visibility = DefaultBoolean.True;
@@ -207,7 +209,11 @@ public class QuotationsModule : ModuleBase
         if (_chart.Diagram is XYDiagram diagram)
         {
             diagram.Rotated = true;
+            diagram.AxisY.WholeRange.AutoSideMargins = false;
+            diagram.AxisY.WholeRange.SideMarginsValue = 0;
             diagram.AxisY.WholeRange.SetMinMaxValues(0, 100);
+            diagram.AxisY.VisualRange.AutoSideMargins = false;
+            diagram.AxisY.VisualRange.SideMarginsValue = 0;
         }
     }
 
